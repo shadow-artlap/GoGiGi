@@ -202,7 +202,12 @@ async function verifyCode(email, token) {
   if (!sb) return { ok: false, reason: 'ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์' };
   email = String(email || '').trim().toLowerCase();
   token = String(token || '').replace(/\D/g, '');
-  const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  let { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  // first sign-in of a new email: the code came from the "Confirm signup" mail
+  if (error || !data || !data.user) {
+    const r2 = await sb.auth.verifyOtp({ email, token, type: 'signup' });
+    if (!r2.error && r2.data && r2.data.user) ({ data, error } = r2);
+  }
   if (error || !data || !data.user) return { ok: false, reason: errText(error) };
   user = { id: data.user.id, email: data.user.email };
   await afterSignIn();
