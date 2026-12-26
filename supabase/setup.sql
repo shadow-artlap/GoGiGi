@@ -182,3 +182,9 @@ grant execute on function public.join_team(text, text, text) to authenticated;
 grant execute on function public.leave_team() to authenticated;
 grant execute on function public.acquire_lock(text, text, text, int) to authenticated;
 grant execute on function public.release_lock(text, text) to authenticated;
+
+-- Newer Supabase projects don't expose new tables to the API automatically:
+-- signed-in users get exactly these rights (rows still filtered by RLS above).
+grant usage on schema public to authenticated;
+grant select on public.teams, public.members, public.locks to authenticated;
+grant select, insert, update, delete on public.profiles_sync, public.groups_sync, public.sessions_sync to authenticated;
