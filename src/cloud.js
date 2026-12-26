@@ -504,7 +504,7 @@ async function beforeLaunch(id) {
   } catch (e) {
     return { ok: true, warning: 'ออฟไลน์ — เปิดแบบไม่ล็อก/ไม่ดึงการล็อกอินล่าสุดจากคลาวด์' };
   }
-  let cookies = null;
+  let cookies = null, tabs = null;
   try {
     const meta = await sb.from('sessions_sync').select('updated_at, device').eq('team_id', team.id).eq('id', id).maybeSingle();
     if (meta.error) throw meta.error;
@@ -514,45 +514,47 @@ async function beforeLaunch(id) {
       if (full.error) throw full.error;
       const blob = dec(full.data.enc);
       cookies = Array.isArray(blob.cookies) ? blob.cookies : null;
-      state.sess[id] = { at: full.data.updated_at, hash: hashCookies(cookies || []) };
+      tabs = Array.isArray(blob.tabs) ? blob.tabs.filter((u) => typeof u === 'string' && /^https?:/i.test(u)) : null;
+      state.sess[id] = { at: full.data.updated_at, hash: hashCookies(cookies || [], tabs) };
       saveState();
     }
   } catch (e) {
     return { ok: true, warning: 'ดึงการล็อกอินล่าสุดจากคลาวด์ไม่ได้ — ใช้ข้อมูลบนเครื่องนี้', release: () => { onStopped(id).catch(() => {}); } };
   }
-  return { ok: true, cookies, release: () => { onStopped(id).catch(() => {}); } };
+  return { ok: true, cookies, tabs, release: () => { onStopped(id).catch(() => {}); } };
 }
 
 // ---- login (cookie) upload ------------------------------------------------------
-function hashCookies(list) {
-  const k = list.map((c) => `${c.name}\t${c.domain}\t${c.path}\t${c.value}`).sort().join('\n');
+function hashCookies(list, tabs) {
+  const k = list.map((c) => `${c.name}\t${c.domain}\t${c.path}\t${c.value}`).sort().join('\n') + '\n#tabs\n' + (tabs || []).join('\n');
   return crypto.createHash('sha256').update(k).digest('hex');
 }
 function inTeam(id) { const p = P.get(id); return !!(user && team && p && p.teamId === team.id); }
 // called by fingerprint.js after every vault snapshot
-function onCookies(id, cookies) {
+function onCookies(id, cookies, tabs) {
   if (!inTeam(id) || !Array.isArray(cookies)) return;
-  const h = hashCookies(cookies);
+  const h = hashCookies(cookies, tabs);
   if (state.sess[id] && state.sess[id].hash === h) { pendingSess.delete(id); return; }
-  pendingSess.set(id, cookies);
+  pendingSess.set(id, { cookies, tabs: tabs || [] });
   if (sessTimers.has(id)) return;
   const wait = Math.max(0, SESSION_MIN_GAP - (Date.now() - (sessLastUp.get(id) || 0)));
   sessTimers.set(id, setTimeout(() => { sessTimers.delete(id); uploadSession(id).catch(() => {}); }, wait));
 }
 async function uploadSession(id) {
-  const cookies = pendingSess.get(id);
-  if (!cookies || !inTeam(id)) return;
+  const pend = pendingSess.get(id);
+  if (!pend || !inTeam(id)) return;
+  const { cookies, tabs } = pend;
   pendingSess.delete(id);
   sessLastUp.set(id, Date.now());
   try {
     const { data, error } = await sb.from('sessions_sync')
-      .upsert({ team_id: team.id, id, enc: enc({ t: Date.now(), cookies }), device: deviceId }, { onConflict: 'team_id,id' })
+      .upsert({ team_id: team.id, id, enc: enc({ t: Date.now(), cookies, tabs }), device: deviceId }, { onConflict: 'team_id,id' })
       .select('updated_at').single();
     if (error) throw error;
-    state.sess[id] = { at: data.updated_at, hash: hashCookies(cookies) };
+    state.sess[id] = { at: data.updated_at, hash: hashCookies(cookies, tabs) };
     saveState();
   } catch (e) {
-    if (!pendingSess.has(id)) pendingSess.set(id, cookies); // retry with the next snapshot / on stop
+    if (!pendingSess.has(id)) pendingSess.set(id, pend); // retry with the next snapshot / on stop
     lastError = 'อัปโหลดการล็อกอินไม่สำเร็จ: ' + errText(e);
   }
 }
@@ -574,13 +576,14 @@ async function uploadUnsyncedVaults() {
   for (const p of P.rawList()) {
     if (n >= 5) break;
     if (p.teamId !== team.id || p.deletedAt || state.sess[p.id] || F.isRunning(p.id)) continue;
-    const v = F.readVault(P.dirOf(p.id));
+    const full = F.readVaultFull ? F.readVaultFull(P.dirOf(p.id)) : { cookies: F.readVault(P.dirOf(p.id)), tabs: [] };
+    const v = full && full.cookies;
     if (!v || !v.length) { state.sess[p.id] = { at: new Date(0).toISOString(), hash: '' }; continue; }
     // someone else's newer login must not be overwritten by an old local one
     const meta = await sb.from('sessions_sync').select('updated_at').eq('team_id', team.id).eq('id', p.id).maybeSingle();
     if (meta.error) throw meta.error;
     if (meta.data) { state.sess[p.id] = { at: new Date(0).toISOString(), hash: '' }; continue; }
-    pendingSess.set(p.id, v);
+    pendingSess.set(p.id, { cookies: v, tabs: full.tabs || [] });
     await uploadSession(p.id);
     n++;
   }

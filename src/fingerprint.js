@@ -347,17 +347,24 @@ async function vaultSave(id) {
   const s = await r.browser.target().createCDPSession();
   try {
     const { cookies } = await s.send('Storage.getCookies');
+    // open tabs, in order: reopened on the next launch (here or on another PC)
+    let tabs = r.browser.targets().filter((t) => t.type() === 'page').map((t) => t.url())
+      .filter((u) => /^https?:/i.test(u) && !(r.startUrl && u.startsWith(r.startUrl)));
+    // right after launch, slow (proxy) tabs may not have committed a URL yet:
+    // don't let that wipe the saved list
+    if (!tabs.length && Date.now() - r.startedAt < 60000) tabs = r.launchTabs || [];
     const f = vaultFile(r.userDataDir);
     const tmp = f + '.tmp';
-    fs.writeFileSync(tmp, safeStorage.encryptString(JSON.stringify({ t: Date.now(), cookies })));
+    fs.writeFileSync(tmp, safeStorage.encryptString(JSON.stringify({ t: Date.now(), cookies, tabs })));
     fs.renameSync(tmp, f);
-    try { cloudHooks.onCookies(id, cookies); } catch (e) {}
+    try { cloudHooks.onCookies(id, cookies, tabs); } catch (e) {}
   } finally { s.detach().catch(() => {}); }
 }
-function readVault(udd) {
+function readVaultFull(udd) {
   if (!canVault()) return null;
-  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(vaultFile(udd)))).cookies || []; } catch (e) { return null; }
+  try { const v = JSON.parse(safeStorage.decryptString(fs.readFileSync(vaultFile(udd)))); return { cookies: v.cookies || [], tabs: Array.isArray(v.tabs) ? v.tabs : null }; } catch (e) { return null; }
 }
+function readVault(udd) { const v = readVaultFull(udd); return v && v.cookies; }
 function toSetParam(c) {
   const p = { name: c.name, value: c.value, domain: c.domain, path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, priority: c.priority, sourceScheme: c.sourceScheme, sourcePort: c.sourcePort };
   if (!c.session && c.expires > 0) p.expires = c.expires; // session cookies stay session cookies
@@ -610,16 +617,23 @@ async function launch(opts) {
     // before a crash / power-off) BEFORE any site loads.
     let restored = await vaultRestore(rootSession, userDataDir);
     if (opts.cloudCookies && opts.cloudCookies.length) restored += await cloudRestore(rootSession, opts.cloudCookies);
-    running.get(id).vaultTimer = setInterval(() => { vaultSave(id).catch(() => {}); }, VAULT_EVERY);
 
     startSrv = await serveStartPage(startpage.buildHtml(meta, fpEff));
     running.get(id).startSrv = startSrv;
     const startUrl = startSrv ? `http://127.0.0.1:${startSrv.address().port}/` : 'about:blank';
     if (startSrv) startOrigin = startUrl;
+
+    // Tabs: the ones open when the profile was last closed (newest of this
+    // PC's snapshot and the team cloud), else the profile's configured tabs.
+    const saved = readVaultFull(userDataDir);
+    const lastTabs = (opts.cloudTabs && opts.cloudTabs.length) ? opts.cloudTabs : (saved && saved.tabs);
+    const openTabs = (lastTabs && lastTabs.length) ? lastTabs.slice(0, 30) : (tabs || []);
+    Object.assign(running.get(id), { startUrl, startedAt: Date.now(), launchTabs: openTabs });
+    running.get(id).vaultTimer = setInterval(() => { vaultSave(id).catch(() => {}); }, VAULT_EVERY);
     try {
       if (firstTarget) { const s = await pageSession(firstTarget._targetId); await s.send('Page.navigate', { url: startUrl }); }
     } catch (e) { /* ignore */ }
-    for (const u of (tabs || [])) {
+    for (const u of openTabs) {
       try {
         const { targetId } = await rootSession.send('Target.createTarget', { url: 'about:blank' });
         const s = await pageSession(targetId);
@@ -736,4 +750,4 @@ function _browser(id) { const r = running.get(id); return r && r.browser; } // t
 function _localProxy(id) { const r = running.get(id); return r && r.localProxy; }
 
 module.exports = {
-  setCloudHooks, readVault, launch, stop, stopAll, anyRunning, isRunning, exePathsInUse, focus, setOnChange, buildInjection, getCookies, setCookies, _browser, _localProxy };
+  setCloudHooks, readVault, readVaultFull, launch, stop, stopAll, anyRunning, isRunning, exePathsInUse, focus, setOnChange, buildInjection, getCookies, setCookies, _browser, _localProxy };

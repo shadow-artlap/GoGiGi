@@ -345,7 +345,7 @@ async function launch(id, exeOverride, opts = {}) {
     const r = await fingerprint.launch({
       id, exePath: exe, userDataDir: dir, extraArgs,
       proxy: profile.proxy, fp: eff, meta, tabs: profile.tabs || [],
-      headless: !!opts.headless, seedKey, cloudCookies: cloud.cookies || null,
+      headless: !!opts.headless, seedKey, cloudCookies: cloud.cookies || null, cloudTabs: cloud.tabs || null,
     });
     const changes = { proxyInfo: profile.proxyInfo };
     if (r.ok) changes.lastUsedAt = Date.now();
