@@ -65,7 +65,28 @@ contextBridge.exposeInMainWorld('gogigi', {
     testProfile: (id) => ipcRenderer.invoke('proxy:testProfile', id),
   },
 
+  cloud: {
+    status: () => ipcRenderer.invoke('cloud:status'),
+    configure: (url, anonKey) => ipcRenderer.invoke('cloud:configure', { url, anonKey }),
+    sendCode: (email) => ipcRenderer.invoke('cloud:sendCode', email),
+    verifyCode: (email, code) => ipcRenderer.invoke('cloud:verifyCode', { email, code }),
+    signOut: () => ipcRenderer.invoke('cloud:signOut'),
+    createTeam: (name) => ipcRenderer.invoke('cloud:createTeam', name),
+    joinTeam: (code) => ipcRenderer.invoke('cloud:joinTeam', code),
+    syncNow: () => ipcRenderer.invoke('cloud:syncNow'),
+    onStatus: (cb) => {
+      const h = (_e, d) => typeof cb === 'function' && cb(d);
+      ipcRenderer.on('cloud:status', h);
+      return () => ipcRenderer.removeListener('cloud:status', h);
+    },
+  },
+
   groups: {
+    onChange: (cb) => {
+      const h = () => typeof cb === 'function' && cb();
+      ipcRenderer.on('groups:changed', h);
+      return () => ipcRenderer.removeListener('groups:changed', h);
+    },
     list: () => ipcRenderer.invoke('groups:list'),
     create: (name) => ipcRenderer.invoke('groups:create', name),
     rename: (id, name) => ipcRenderer.invoke('groups:rename', { id, name }),

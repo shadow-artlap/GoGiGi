@@ -18,12 +18,14 @@
       </div>
       <nav class="side-nav">
         <button data-tab="profiles" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span>โปรไฟล์</span></button>
+        <button data-tab="team"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.3.2 3.9 1.7 4.5 4.3"/></svg><span>ทีม</span></button>
         <button data-tab="extensions"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h-4v3a2 2 0 1 1-4 0V4H4v16h16v-4h-3a2 2 0 1 1 0-4h3V4h-6z"/></svg><span>Extensions</span></button>
         <button data-tab="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg><span>ภาพรวม</span></button>
         <button data-tab="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L16.5 2h-4l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h4l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.07-.33.1-.66.1-1z"/></svg><span>ตั้งค่า</span></button>
         <button data-tab="updates"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v10m0 0l-4-4m4 4l4-4"/><path d="M5 18h14"/></svg><span>อัปเดต</span></button>
       </nav>
       <div class="side-foot">
+        <button class="sync-pill" id="syncPill" title="สถานะซิงค์ — คลิกเพื่อซิงค์ตอนนี้"><span class="dot"></span><span id="syncText">ออฟไลน์</span></button>
         <span class="live-pill" id="livePill"><span class="dot"></span><span id="liveCount">ไม่มีโปรไฟล์ที่เปิดอยู่</span></span>
         <span class="ver">v<span id="version">…</span></span>
       </div>
@@ -115,6 +117,35 @@
           <div class="grid" id="sysGrid"></div>
           <h2 class="section" style="margin-top:24px;">หน่วยความจำ</h2>
           <div class="card"><div class="k">RAM ที่ใช้ <span id="memText" class="mono"></span></div><div class="bar"><i id="memBar"></i></div></div>
+        </section>
+
+        <!-- Team -->
+        <section class="view" id="view-team">
+          <h2 class="section">บัญชี</h2>
+          <div class="row">
+            <div style="min-width:0;"><div class="label" id="t_email">—</div><div class="desc">ล็อกอินอีเมลเดียวกันบนเครื่องอื่น แล้วใส่รหัสทีม — โปรไฟล์ กลุ่ม และการล็อกอินเว็บจะตามไปด้วย</div></div>
+            <div class="grow"></div><button class="btn" id="t_signout">ออกจากระบบ</button>
+          </div>
+          <h2 class="section" style="margin-top:24px;">ทีม</h2>
+          <div class="row">
+            <div style="min-width:0;flex:1;"><div class="label" id="t_name">—</div><div class="desc" id="t_sync">—</div></div>
+            <button class="btn" id="t_syncnow">ซิงค์ตอนนี้</button>
+          </div>
+          <div class="row">
+            <div style="min-width:0;flex:1;">
+              <div class="label">รหัสทีม</div>
+              <div class="desc">ให้เพื่อนใส่รหัสนี้เพื่อเข้าทีม · ใช้ปลดล็อกข้อมูลบนเครื่องใหม่ · ข้อมูลบนเซิร์ฟเวอร์เข้ารหัสด้วยรหัสนี้ (เซิร์ฟเวอร์อ่านไม่ได้) — อย่าให้คนนอกทีม</div>
+              <div class="codebox" id="t_code">••••••••••••••••••</div>
+            </div>
+            <button class="btn" id="t_reveal">แสดง</button><button class="btn" id="t_copy">คัดลอก</button>
+          </div>
+          <h2 class="section" style="margin-top:24px;">สมาชิก <span class="muted" id="t_count"></span></h2>
+          <div id="t_members"></div>
+          <h2 class="section" style="margin-top:24px;">ย้ายทีม</h2>
+          <div class="row">
+            <div style="min-width:0;flex:1;"><div class="label">เข้าร่วมทีมอื่นด้วยรหัส</div><div class="desc">โปรไฟล์ที่คุณสร้างจะย้ายไปทีมใหม่ด้วย · โปรไฟล์ของสมาชิกทีมเดิมจะหายจากเครื่องนี้ (ยังอยู่กับทีมเดิม)</div></div>
+            <input type="text" id="t_joincode" placeholder="GG-XXXXX-XXXXX-XXXXX" style="max-width:230px;" /><button class="btn" id="t_join">เข้าร่วม</button>
+          </div>
         </section>
 
         <!-- Settings -->
@@ -226,6 +257,69 @@
         <div id="g_list" style="margin-top:10px;"></div>
       </div>
       <div class="modal-foot"><button class="btn primary" id="gmodalDone">เสร็จ</button></div>
+    </div>
+  </div>
+
+  <!-- Sign-in / team gate (mandatory) -->
+  <div class="gate" id="gate" style="display:none;">
+    <div class="gate-card">
+      <div class="gate-logo"><img src="assets/logo.png" alt="" /><div class="brand">Go<b>GiGi</b></div></div>
+
+      <div class="gstep" id="g_loading"><p class="muted">กำลังเชื่อมต่อ…</p></div>
+
+      <div class="gstep" id="g_setup">
+        <h3>ตั้งค่าเซิร์ฟเวอร์ทีม</h3>
+        <p class="muted">ทำครั้งเดียว — ใช้ Project URL และ anon public key จาก Supabase (Project Settings → API)</p>
+        <label class="fl">Project URL</label><input type="text" id="g_url" placeholder="https://xxxx.supabase.co" />
+        <label class="fl">anon public key</label><input type="text" id="g_key" placeholder="eyJhbGciOi…" />
+        <div class="gerr" id="g_setupErr"></div>
+        <button class="btn primary wide" id="g_setupSave">บันทึก</button>
+      </div>
+
+      <div class="gstep" id="g_email">
+        <h3>เข้าสู่ระบบ</h3>
+        <p class="muted">ใส่อีเมล เราจะส่งรหัสยืนยันไปให้ — ใช้อีเมลเดียวกันทุกเครื่องเพื่อให้ข้อมูลตามไปด้วย</p>
+        <label class="fl">อีเมล</label><input type="text" id="g_mail" placeholder="you@example.com" autocomplete="email" />
+        <div class="gerr" id="g_emailErr"></div>
+        <button class="btn primary wide" id="g_send">ส่งรหัส</button>
+      </div>
+
+      <div class="gstep" id="g_otp">
+        <h3>ใส่รหัสจากอีเมล</h3>
+        <p class="muted">ส่งรหัสไปที่ <b id="g_mailShow"></b> แล้ว (ดูในกล่องจดหมายขยะด้วย)</p>
+        <input type="text" id="g_code" class="otp" inputmode="numeric" maxlength="10" placeholder="••••••" />
+        <div class="gerr" id="g_otpErr"></div>
+        <button class="btn primary wide" id="g_verify">ยืนยัน</button>
+        <div class="glinks"><a href="#" id="g_back">เปลี่ยนอีเมล</a> · <a href="#" id="g_resend">ส่งรหัสใหม่</a></div>
+      </div>
+
+      <div class="gstep" id="g_team">
+        <h3>เลือกทีม</h3>
+        <p class="muted">ทุกคนในทีมเห็นและเปิดโปรไฟล์ของกันได้ รวมถึงการล็อกอินเว็บ (เปิดได้ทีละเครื่อง) · ทำงานคนเดียวก็สร้างทีมของตัวเองได้</p>
+        <label class="fl">มีรหัสทีมแล้ว</label>
+        <div class="grow-row"><input type="text" id="g_join" placeholder="GG-XXXXX-XXXXX-XXXXX" /><button class="btn primary" id="g_joinBtn">เข้าร่วม</button></div>
+        <div class="gor"><span>หรือ</span></div>
+        <label class="fl">สร้างทีมใหม่</label>
+        <div class="grow-row"><input type="text" id="g_tname" placeholder="ชื่อทีม เช่น ทีม A" /><button class="btn" id="g_create">สร้าง</button></div>
+        <div class="gerr" id="g_teamErr"></div>
+        <div class="glinks"><a href="#" class="g_out">ออกจากระบบ</a></div>
+      </div>
+
+      <div class="gstep" id="g_unlock">
+        <h3>ใส่รหัสทีมบนเครื่องนี้</h3>
+        <p class="muted">บัญชีนี้อยู่ใน <b id="g_unlockName"></b> — ข้อมูลทีมเข้ารหัสไว้ ใส่รหัสทีมครั้งเดียวเพื่อเปิดบนเครื่องนี้</p>
+        <input type="text" id="g_unlockCode" placeholder="GG-XXXXX-XXXXX-XXXXX" />
+        <div class="gerr" id="g_unlockErr"></div>
+        <button class="btn primary wide" id="g_unlockBtn">ปลดล็อก</button>
+        <div class="glinks"><a href="#" id="g_unlockOther">เข้าทีมอื่น / สร้างทีมใหม่</a> · <a href="#" class="g_out">ออกจากระบบ</a></div>
+      </div>
+
+      <div class="gstep" id="g_created">
+        <h3>สร้างทีมแล้ว</h3>
+        <p class="muted">จดรหัสนี้เก็บไว้ — ให้เพื่อนใช้เข้าทีม และใช้เปิดข้อมูลบนเครื่องใหม่ · ถ้าทำหาย จะเปิดข้อมูลบนเครื่องใหม่ไม่ได้ (ดูได้อีกที่เมนู ทีม)</p>
+        <div class="codebox big" id="g_newcode"></div>
+        <div class="grow-row"><button class="btn" id="g_copyNew">คัดลอกรหัส</button><button class="btn primary" id="g_done">เริ่มใช้งาน</button></div>
+      </div>
     </div>
   </div>
 

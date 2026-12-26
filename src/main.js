@@ -13,6 +13,7 @@ const groups = require('./groups');
 const extensions = require('./extensions');
 const proxytest = require('./proxytest');
 const cookies = require('./cookies');
+const cloud = require('./cloud');
 
 // --- Logging ---------------------------------------------------------------
 log.transports.file.level = 'info';
@@ -280,6 +281,16 @@ ipcMain.handle('groups:create', (_e, name) => groups.create(name));
 ipcMain.handle('groups:rename', (_e, { id, name }) => groups.rename(id, name));
 ipcMain.handle('groups:remove', (_e, id) => groups.remove(id));
 
+// --- IPC: cloud (email login, team, sync) ---------------------------------
+ipcMain.handle('cloud:status', () => cloud.status());
+ipcMain.handle('cloud:configure', (_e, { url, anonKey }) => cloud.configure(url, anonKey));
+ipcMain.handle('cloud:sendCode', (_e, email) => cloud.sendCode(email).catch((e) => ({ ok: false, reason: String(e.message || e) })));
+ipcMain.handle('cloud:verifyCode', (_e, { email, code }) => cloud.verifyCode(email, code).catch((e) => ({ ok: false, reason: String(e.message || e) })));
+ipcMain.handle('cloud:signOut', () => cloud.signOut());
+ipcMain.handle('cloud:createTeam', (_e, name) => cloud.createTeam(name).catch((e) => ({ ok: false, reason: String(e.message || e) })));
+ipcMain.handle('cloud:joinTeam', (_e, code) => cloud.joinTeam(code).catch((e) => ({ ok: false, reason: String(e.message || e) })));
+ipcMain.handle('cloud:syncNow', () => cloud.syncNow());
+
 // --- IPC: extensions -------------------------------------------------------
 ipcMain.handle('extensions:list', () => extensions.list());
 ipcMain.handle('extensions:add', async () => {
@@ -342,7 +353,10 @@ if (!gotLock) {
     groups.init(app.getPath('userData'));
     extensions.init(app.getPath('userData'));
     profiles.setOnChange(() => send('profiles:changed'));
+    profiles.setCloud({ beforeLaunch: cloud.beforeLaunch, decorate: (p) => ({ ...p, lock: cloud.lockFor(p.id) }) });
     createWindow();
+    cloud.init({ userData: app.getPath('userData'), profiles, groups, fingerprint, notify: (ch, d) => send(ch, d) })
+      .catch((e) => log.warn('cloud init failed', e));
 
     setTimeout(() => { updateChromium().catch(() => {}); }, 20000);
     setInterval(() => { updateChromium().catch(() => {}); }, 6 * 3600 * 1000);

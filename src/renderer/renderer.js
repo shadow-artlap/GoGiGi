@@ -19,7 +19,7 @@ function toast(title, sub, kind) {
 }
 
 // ---- nav ------------------------------------------------------------------
-const TITLES = { profiles: 'โปรไฟล์', extensions: 'Extensions', dashboard: 'ภาพรวม', settings: 'ตั้งค่า', updates: 'อัปเดต' };
+const TITLES = { team: 'ทีม', profiles: 'โปรไฟล์', extensions: 'Extensions', dashboard: 'ภาพรวม', settings: 'ตั้งค่า', updates: 'อัปเดต' };
 document.querySelectorAll('.side-nav button').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.side-nav button').forEach((b) => b.classList.remove('active'));
@@ -30,6 +30,7 @@ document.querySelectorAll('.side-nav button').forEach((btn) => {
     if (btn.dataset.tab === 'profiles') loadProfiles();
     if (btn.dataset.tab === 'extensions') loadExtensions();
     if (btn.dataset.tab === 'dashboard') loadSystem();
+    if (btn.dataset.tab === 'team') renderTeam();
   });
 });
 
@@ -160,7 +161,9 @@ function renderTable() {
         : (p.running
           ? `<button class="btn sm icon" data-act="focus" data-id="${p.id}" title="แสดงหน้าต่าง" aria-label="แสดงหน้าต่าง"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M1.75 5.75h12.5"/></svg></button>
             <button class="btn sm" data-act="stop" data-id="${p.id}">หยุด</button>`
-          : `<button class="btn sm primary" data-act="launch" data-id="${p.id}">เปิด</button>`);
+          : (p.lock
+            ? `<span class="lockchip" title="เปิดได้ทีละเครื่อง — รอให้ปิดก่อน">ใช้งานโดย ${esc(p.lock.holder || 'สมาชิก')}</span>`
+            : `<button class="btn sm primary" data-act="launch" data-id="${p.id}">เปิด</button>`));
       actions = `${primary}
         <button class="btn sm ghost" data-act="edit" data-id="${p.id}">แก้ไข</button>
         <button class="btn sm ghost" data-act="menu" data-id="${p.id}" aria-label="ตัวเลือกเพิ่มเติม" aria-haspopup="menu">⋯</button>`;
@@ -172,7 +175,7 @@ function renderTable() {
       <td><input type="checkbox" class="rowchk" data-id="${p.id}" ${selected.has(p.id) ? 'checked' : ''} /></td>
       <td>
         <div class="pname"><span class="dot ${dot}"></span>${esc(p.name)}</div>
-        <div class="sub"><span class="id-chip">${esc(p.id)}</span>${platformSub(p)}</div>
+        <div class="sub"><span class="id-chip">${esc(p.id)}</span>${p.ownerName && cloudSt && cloudSt.team && p.ownerName !== cloudSt.displayName ? `<span class="owner-chip">โดย ${esc(p.ownerName)}</span>` : ''}${platformSub(p)}</div>
       </td>
       <td>${p.group ? `<span class="tag">${esc(p.group)}</span>` : '<span class="muted">—</span>'}</td>
       <td class="small">${proxyCell(p)}</td>
@@ -568,6 +571,7 @@ function initProfilesUI() {
     $('g_newname').value = ''; await loadGroups(); renderGroupsModal();
   });
   window.gogigi.profiles.onChange(() => loadProfiles());
+  window.gogigi.groups.onChange(() => loadGroups());
 }
 
 // ======================= EXTENSIONS =======================================
@@ -691,10 +695,133 @@ function initUpdates() {
   });
 }
 
+// ======================= CLOUD: sign-in gate + team =========================
+let cloudSt = null;
+let gateMail = '';
+let justCreated = '';
+function gateShow(step) {
+  $('gate').style.display = step ? 'flex' : 'none';
+  document.querySelectorAll('.gstep').forEach((el) => el.classList.toggle('on', el.id === step));
+  const focusEl = { g_setup: 'g_url', g_email: 'g_mail', g_otp: 'g_code', g_team: 'g_join', g_unlock: 'g_unlockCode' }[step];
+  if (focusEl) setTimeout(() => $(focusEl).focus(), 30);
+}
+let gateForced = null; // e.g. 'g_team' when the user chose "join another team" from unlock
+function applyCloud(st) {
+  const prevTeam = cloudSt && cloudSt.team && cloudSt.team.id;
+  cloudSt = st;
+  let step = null;
+  if (!st.ready) step = 'g_loading';
+  else if (justCreated) step = 'g_created';
+  else if (!st.configured) step = 'g_setup';
+  else if (!st.signedIn) step = $('g_otp').classList.contains('on') ? 'g_otp' : 'g_email';
+  else if (gateForced) step = gateForced;
+  else if (st.needCode) step = 'g_unlock';
+  else if (!st.team) step = 'g_team';
+  gateShow(step);
+  // sync pill
+  const pill = $('syncPill');
+  pill.classList.remove('ok', 'err', 'busy');
+  if (!st.team) { $('syncText').textContent = st.signedIn ? 'ยังไม่มีทีม' : 'ยังไม่เข้าสู่ระบบ'; }
+  else if (st.busy) { pill.classList.add('busy'); $('syncText').textContent = 'กำลังซิงค์…'; }
+  else if (st.error) { pill.classList.add('err'); $('syncText').textContent = 'ซิงค์ไม่สำเร็จ'; pill.title = st.error; }
+  else { pill.classList.add('ok'); $('syncText').textContent = `ซิงค์แล้ว · ${st.team.name}`; pill.title = 'คลิกเพื่อซิงค์ตอนนี้'; }
+  if (st.team && st.team.id !== prevTeam) { loadGroups(); loadProfiles(); }
+  if ($('view-team').classList.contains('active')) renderTeam();
+}
+function renderTeam() {
+  const st = cloudSt; if (!st) return;
+  $('t_email').textContent = st.email ? `${st.email}${st.displayName ? ' · ' + st.displayName : ''}` : 'ยังไม่เข้าสู่ระบบ';
+  $('t_name').textContent = st.team ? st.team.name : '—';
+  $('t_sync').textContent = st.error ? `⚠ ${st.error}` : (st.lastSync ? `ซิงค์ล่าสุด ${new Date(st.lastSync).toLocaleTimeString()} · ซิงค์อัตโนมัติทุก 15 วินาที` : 'ยังไม่ได้ซิงค์');
+  $('t_code').textContent = st.team && $('t_code').dataset.show === '1' ? st.team.code : '••••••••••••••••••';
+  $('t_reveal').textContent = $('t_code').dataset.show === '1' ? 'ซ่อน' : 'แสดง';
+  $('t_count').textContent = st.members.length ? `(${st.members.length})` : '';
+  $('t_members').innerHTML = st.members.map((m) => `
+    <div class="member"><div class="av">${esc((m.name || m.email || '?').slice(0, 1).toUpperCase())}</div>
+      <div style="min-width:0;"><div>${esc(m.name || '—')}${m.me ? ' <span class="muted">(คุณ)</span>' : ''}${m.role === 'owner' ? ' <span class="tag">ผู้สร้างทีม</span>' : ''}</div><div class="em">${esc(m.email || '')}</div></div>
+    </div>`).join('');
+}
+function busyBtn(btn, on, label) { btn.disabled = on; if (on) { btn.dataset.l = btn.textContent; btn.textContent = label || '…'; } else if (btn.dataset.l) btn.textContent = btn.dataset.l; }
+async function initCloud() {
+  const c = window.gogigi.cloud;
+  $('g_setupSave').addEventListener('click', async () => {
+    const r = await c.configure($('g_url').value, $('g_key').value);
+    $('g_setupErr').textContent = r.ok ? '' : r.reason;
+    if (r.ok) applyCloud(await c.status());
+  });
+  const send = async () => {
+    const btn = $('g_send'); busyBtn(btn, true, 'กำลังส่ง…');
+    const r = await c.sendCode($('g_mail').value); busyBtn(btn, false);
+    if (!r.ok) { $('g_emailErr').textContent = r.reason; return; }
+    $('g_emailErr').textContent = ''; gateMail = $('g_mail').value.trim();
+    $('g_mailShow').textContent = gateMail; $('g_code').value = ''; $('g_otpErr').textContent = '';
+    gateShow('g_otp');
+  };
+  $('g_send').addEventListener('click', send);
+  $('g_mail').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  const verify = async () => {
+    const btn = $('g_verify'); busyBtn(btn, true, 'กำลังตรวจ…');
+    const r = await c.verifyCode(gateMail, $('g_code').value); busyBtn(btn, false);
+    if (!r.ok) { $('g_otpErr').textContent = r.reason; return; }
+    $('g_otp').classList.remove('on'); applyCloud(await c.status());
+  };
+  $('g_verify').addEventListener('click', verify);
+  $('g_code').addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
+  $('g_back').addEventListener('click', (e) => { e.preventDefault(); gateShow('g_email'); });
+  $('g_resend').addEventListener('click', async (e) => {
+    e.preventDefault(); const r = await c.sendCode(gateMail);
+    $('g_otpErr').textContent = r.ok ? 'ส่งรหัสใหม่แล้ว' : r.reason;
+  });
+  const join = async (inputId, errId, btnId) => {
+    const btn = $(btnId); busyBtn(btn, true, 'กำลังตรวจรหัส…');
+    const r = await c.joinTeam($(inputId).value); busyBtn(btn, false);
+    if (!r.ok) { $(errId).textContent = r.reason; return; }
+    $(errId).textContent = ''; $(inputId).value = ''; gateForced = null;
+    toast('เข้าทีมแล้ว', 'กำลังซิงค์โปรไฟล์ของทีม…', 'ok');
+    applyCloud(await c.status());
+  };
+  $('g_joinBtn').addEventListener('click', () => join('g_join', 'g_teamErr', 'g_joinBtn'));
+  $('g_unlockBtn').addEventListener('click', () => join('g_unlockCode', 'g_unlockErr', 'g_unlockBtn'));
+  $('g_unlockCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join('g_unlockCode', 'g_unlockErr', 'g_unlockBtn'); });
+  $('g_unlockOther').addEventListener('click', (e) => { e.preventDefault(); gateForced = 'g_team'; applyCloud(cloudSt); });
+  $('g_create').addEventListener('click', async () => {
+    const btn = $('g_create'); busyBtn(btn, true, 'กำลังสร้าง…');
+    const r = await c.createTeam($('g_tname').value); busyBtn(btn, false);
+    if (!r.ok) { $('g_teamErr').textContent = r.reason; return; }
+    gateForced = null; justCreated = r.code; $('g_newcode').textContent = r.code;
+    applyCloud(await c.status());
+  });
+  $('g_copyNew').addEventListener('click', () => { navigator.clipboard.writeText(justCreated); toast('คัดลอกรหัสทีมแล้ว', '', 'ok'); });
+  $('g_done').addEventListener('click', async () => { justCreated = ''; applyCloud(await c.status()); });
+  document.querySelectorAll('.g_out').forEach((a) => a.addEventListener('click', async (e) => {
+    e.preventDefault(); const r = await c.signOut(); if (!r.ok) toast('ออกจากระบบไม่ได้', r.reason, 'err');
+    gateForced = null; applyCloud(await c.status());
+  }));
+  // team page
+  $('t_signout').addEventListener('click', async () => {
+    if (!confirm('ออกจากระบบบนเครื่องนี้?')) return;
+    const r = await c.signOut(); if (!r.ok) toast('ออกจากระบบไม่ได้', r.reason, 'err');
+    applyCloud(await c.status());
+  });
+  $('t_syncnow').addEventListener('click', async () => { const r = await c.syncNow(); if (r && r.reason) toast('ซิงค์ไม่สำเร็จ', r.reason, 'err'); });
+  $('syncPill').addEventListener('click', () => c.syncNow());
+  $('t_reveal').addEventListener('click', () => { $('t_code').dataset.show = $('t_code').dataset.show === '1' ? '0' : '1'; renderTeam(); });
+  $('t_copy').addEventListener('click', () => { if (cloudSt && cloudSt.team) { navigator.clipboard.writeText(cloudSt.team.code); toast('คัดลอกรหัสทีมแล้ว', 'ส่งให้เฉพาะคนในทีม', 'ok'); } });
+  $('t_join').addEventListener('click', async () => {
+    if (!confirm('ย้ายไปทีมใหม่? โปรไฟล์ของสมาชิกทีมเดิมจะหายจากเครื่องนี้ (โปรไฟล์ที่คุณสร้างจะย้ายไปด้วย)')) return;
+    const r = await c.joinTeam($('t_joincode').value);
+    if (!r.ok) { toast('เข้าทีมไม่ได้', r.reason, 'err'); return; }
+    $('t_joincode').value = ''; toast('ย้ายทีมแล้ว', '', 'ok'); applyCloud(await c.status());
+  });
+  c.onStatus((st) => applyCloud(st));
+  applyCloud(await c.status());
+}
+
 // ======================= BOOT =============================================
 async function init() {
   try { const v = await window.gogigi.getVersion(); $('version').textContent = v; $('curVer').textContent = v; } catch { $('version').textContent = '?'; }
   initProfilesUI(); initExtensionsUI(); await initSettings(); initChromium(); initUpdates();
+  await initCloud();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); $('gmodal').style.display = 'none'; } });
   await loadGroups();
   allExtensions = await window.gogigi.extensions.list();

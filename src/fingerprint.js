@@ -338,6 +338,9 @@ try { safeStorage = require('electron').safeStorage; } catch (e) { /* not in Ele
 const vaultFile = (udd) => path.join(udd, 'GoGiGi Cookies.vault');
 const canVault = () => { try { return !!(safeStorage && safeStorage.isEncryptionAvailable()); } catch (e) { return false; } };
 const ckKey = (c) => `${c.name}\n${c.domain}\n${c.path}\n${c.partitionKey ? JSON.stringify(c.partitionKey) : ''}`;
+// cloud.js: every snapshot is offered for upload; told when a browser closes
+let cloudHooks = { onCookies: () => {}, onStopped: async () => {} };
+function setCloudHooks(h) { cloudHooks = { ...cloudHooks, ...h }; }
 async function vaultSave(id) {
   const r = running.get(id);
   if (!r || !canVault() || !r.browser.connected) return;
@@ -348,7 +351,32 @@ async function vaultSave(id) {
     const tmp = f + '.tmp';
     fs.writeFileSync(tmp, safeStorage.encryptString(JSON.stringify({ t: Date.now(), cookies })));
     fs.renameSync(tmp, f);
+    try { cloudHooks.onCookies(id, cookies); } catch (e) {}
   } finally { s.detach().catch(() => {}); }
+}
+function readVault(udd) {
+  if (!canVault()) return null;
+  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(vaultFile(udd)))).cookies || []; } catch (e) { return null; }
+}
+function toSetParam(c) {
+  const p = { name: c.name, value: c.value, domain: c.domain, path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, priority: c.priority, sourceScheme: c.sourceScheme, sourcePort: c.sourcePort };
+  if (!c.session && c.expires > 0) p.expires = c.expires; // session cookies stay session cookies
+  if (c.partitionKey) p.partitionKey = c.partitionKey;
+  Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
+  return p;
+}
+async function setAll(session, list) {
+  if (!list.length) return 0;
+  try { await session.send('Storage.setCookies', { cookies: list }); return list.length; } catch (e) { /* one bad cookie: go one by one */ }
+  let n = 0;
+  for (const c of list) { try { await session.send('Storage.setCookies', { cookies: [c] }); n++; } catch (e) {} }
+  return n;
+}
+// Login saved by a teammate / the other PC (newer than ours): overwrite.
+async function cloudRestore(session, list) {
+  const now = Date.now() / 1000;
+  try { return await setAll(session, list.filter((c) => c.session || !(c.expires > 0) || c.expires > now).map(toSetParam)); }
+  catch (e) { return 0; }
 }
 async function vaultRestore(session, udd) {
   if (!canVault()) return 0;
@@ -360,18 +388,8 @@ async function vaultRestore(session, udd) {
     const have = new Set(cur.map(ckKey));
     const todo = saved
       .filter((c) => !have.has(ckKey(c)) && (c.session || !(c.expires > 0) || c.expires > now))
-      .map((c) => {
-        const p = { name: c.name, value: c.value, domain: c.domain, path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, priority: c.priority, sourceScheme: c.sourceScheme, sourcePort: c.sourcePort };
-        if (!c.session && c.expires > 0) p.expires = c.expires; // session cookies stay session cookies
-        if (c.partitionKey) p.partitionKey = c.partitionKey;
-        Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
-        return p;
-      });
-    if (!todo.length) return 0;
-    try { await session.send('Storage.setCookies', { cookies: todo }); return todo.length; } catch (e) { /* one bad cookie: go one by one */ }
-    let n = 0;
-    for (const c of todo) { try { await session.send('Storage.setCookies', { cookies: [c] }); n++; } catch (e) {} }
-    return n;
+      .map(toSetParam);
+    return await setAll(session, todo);
   } catch (e) { return 0; }
 }
 const http = require('http');
@@ -590,7 +608,8 @@ async function launch(opts) {
     // then navigate — no race with the first script.
     // Put back cookies the browser lost (session cookies, or the last seconds
     // before a crash / power-off) BEFORE any site loads.
-    const restored = await vaultRestore(rootSession, userDataDir);
+    let restored = await vaultRestore(rootSession, userDataDir);
+    if (opts.cloudCookies && opts.cloudCookies.length) restored += await cloudRestore(rootSession, opts.cloudCookies);
     running.get(id).vaultTimer = setInterval(() => { vaultSave(id).catch(() => {}); }, VAULT_EVERY);
 
     startSrv = await serveStartPage(startpage.buildHtml(meta, fpEff));
@@ -614,6 +633,7 @@ async function launch(opts) {
       if (r && r.vaultTimer) clearInterval(r.vaultTimer);
       if (r && r.localProxy) ProxyChain.closeAnonymizedProxy(r.localProxy, true).catch(() => {});
       if (r && r.startSrv) try { r.startSrv.close(); } catch (e) {}
+      if (r && !r.stopping) cloudHooks.onStopped(id).catch(() => {});
       if (onChange) onChange();
     });
     return { ok: true, restoredCookies: restored };
@@ -632,9 +652,11 @@ async function stop(id) {
   const r = running.get(id);
   if (!r) return { ok: false, reason: 'not-running' };
   if (r.vaultTimer) clearInterval(r.vaultTimer);
+  r.stopping = true;
   await vaultSave(id).catch(() => {}); // final snapshot, then a clean close (Chrome flushes)
   try { await r.browser.close(); } catch (e) { /* ignore */ }
   running.delete(id);
+  await cloudHooks.onStopped(id).catch(() => {}); // last login upload + unlock
   if (r.localProxy) await ProxyChain.closeAnonymizedProxy(r.localProxy, true).catch(() => {});
   if (r.startSrv) try { r.startSrv.close(); } catch (e) {}
   return { ok: true };
@@ -713,4 +735,5 @@ async function setCookies(id, exePath, userDataDir, cookies) {
 function _browser(id) { const r = running.get(id); return r && r.browser; } // test hook
 function _localProxy(id) { const r = running.get(id); return r && r.localProxy; }
 
-module.exports = { launch, stop, stopAll, anyRunning, isRunning, exePathsInUse, focus, setOnChange, buildInjection, getCookies, setCookies, _browser, _localProxy };
+module.exports = {
+  setCloudHooks, readVault, launch, stop, stopAll, anyRunning, isRunning, exePathsInUse, focus, setOnChange, buildInjection, getCookies, setCookies, _browser, _localProxy };

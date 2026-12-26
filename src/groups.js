@@ -12,7 +12,15 @@ function init(userData) {
   FILE = path.join(userData, 'groups.json');
 }
 function read() { const l = readJson(FILE, []); return Array.isArray(l) ? l : []; }
-function write(list) { writeJson(FILE, list); }
+const stampable = (g) => { const { updatedAt, ...rest } = g; return JSON.stringify(rest); };
+function write(list) {
+  const before = new Map(read().map((g) => [g.id, stampable(g)]));
+  const now = Date.now();
+  for (const g of list) if (before.get(g.id) !== stampable(g)) g.updatedAt = now;
+  writeJson(FILE, list);
+}
+function applyRemote(fn) { const out = fn(read()); writeJson(FILE, Array.isArray(out) ? out : read()); }
+function rawList() { return read(); }
 
 function list() { return read(); }
 
@@ -43,4 +51,4 @@ function remove(id) {
   return { ok: true };
 }
 
-module.exports = { init, list, create, rename, remove };
+module.exports = { init, list, create, rename, remove, applyRemote, rawList };

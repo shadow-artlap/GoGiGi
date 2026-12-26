@@ -27,7 +27,25 @@ function init(app) {
 
 // ---- storage --------------------------------------------------------------
 function readIndex() { const l = readJson(INDEX_FILE, []); return Array.isArray(l) ? l : []; }
-function writeIndex(list) { writeJson(INDEX_FILE, list); }
+// Every profile whose content changed gets a fresh updatedAt — cloud sync
+// pushes exactly those. (Remote changes come in through applyRemote, which
+// keeps the remote updatedAt so they don't bounce back.)
+const stampable = (p) => { const { updatedAt, ...rest } = p; return JSON.stringify(rest); };
+function writeIndex(list) {
+  const before = new Map(readIndex().map((p) => [p.id, stampable(p)]));
+  const now = Date.now();
+  for (const p of list) if (before.get(p.id) !== stampable(p)) p.updatedAt = now;
+  writeJson(INDEX_FILE, list);
+}
+function applyRemote(fn) {
+  const out = fn(readIndex());
+  writeJson(INDEX_FILE, Array.isArray(out) ? out : readIndex());
+}
+function rawList() { return readIndex(); }
+function removeDir(id) { try { fs.rmSync(profileDir(id), { recursive: true, force: true }); } catch (e) {} }
+let launchGuard = null;   // cloud: lock + newest login before a launch
+let decorate = (p) => p;  // cloud: "in use by" badge
+function setCloud(o) { launchGuard = o.beforeLaunch || null; decorate = o.decorate || decorate; }
 // Change ONE profile against the current file — for code that awaited in
 // between (launch): writing back a list read seconds earlier would undo
 // edits, new profiles and other launches made meanwhile.
@@ -114,7 +132,7 @@ function deviceOf(p) {
     tz: e.timezone || (p.proxyInfo && p.proxyInfo.timezone) || '', webrtc: e.webrtc,
   };
 }
-function withRunning(p) { return { ...p, running: fingerprint.isRunning(p.id), device: deviceOf(p) }; }
+function withRunning(p) { return decorate({ ...p, running: fingerprint.isRunning(p.id), device: deviceOf(p) }); }
 
 function list() { return readIndex().filter((p) => !p.deletedAt).map(withRunning); }
 function listTrash() { return readIndex().filter((p) => p.deletedAt).map(withRunning); }
@@ -204,6 +222,7 @@ function clone(id) {
   c.id = crypto.randomBytes(6).toString('hex');
   c.name = `${src.name} (สำเนา)`;
   c.createdAt = Date.now(); c.lastUsedAt = null; c.deletedAt = null; c.fpSeed = null;
+  c.teamId = null; c.ownerId = null; c.ownerName = null; // the person cloning owns the copy
   items.push(c);
   writeIndex(items);
   return { ok: true, profile: withRunning(c) };
@@ -250,6 +269,7 @@ function browsers() {
 
 // ---- launch / stop (via fingerprint engine) -------------------------------
 async function launch(id, exeOverride, opts = {}) {
+  let cloud = { ok: true };
   try {
     if (fingerprint.isRunning(id)) return { ok: false, reason: 'already-running' };
     const items = readIndex();
@@ -310,6 +330,13 @@ async function launch(id, exeOverride, opts = {}) {
       }
     }
 
+    // Team/cloud: take the lock (one PC at a time) and the newest login —
+    // after the proxy check, so a dead proxy never leaves a lock behind.
+    if (launchGuard) {
+      cloud = await launchGuard(id);
+      if (!cloud.ok) return cloud;
+    }
+
     const meta = {
       name: profile.name, id, profileNo: profile.id, group: profile.group,
       platform: profile.platform, remark: profile.remark, tags: profile.tags,
@@ -318,14 +345,17 @@ async function launch(id, exeOverride, opts = {}) {
     const r = await fingerprint.launch({
       id, exePath: exe, userDataDir: dir, extraArgs,
       proxy: profile.proxy, fp: eff, meta, tabs: profile.tabs || [],
-      headless: !!opts.headless, seedKey,
+      headless: !!opts.headless, seedKey, cloudCookies: cloud.cookies || null,
     });
     const changes = { proxyInfo: profile.proxyInfo };
     if (r.ok) changes.lastUsedAt = Date.now();
     patchProfile(id, changes); // only this profile's lastUsedAt / fresh proxyInfo
-    if (r.ok && proxyWarn) r.warning = proxyWarn;
+    const warns = [proxyWarn, cloud.warning].filter(Boolean);
+    if (r.ok && warns.length) r.warning = warns.join(' · ');
+    if (!r.ok && cloud.release) cloud.release();
     return r;
   } catch (e) {
+    if (cloud.release) cloud.release();
     return { ok: false, reason: String((e && e.message) || e) };
   }
 }
@@ -354,4 +384,5 @@ module.exports = {
   init, list, listTrash, get, create, update, remove, removeMany, restore, purge, emptyTrash, clone, fpPreview,
   exportCookies, importCookies, setGroupMany, setProxyInfo,
   browsers, launch, stop, stopAll, anyRunning, openDir, setOnChange,
+  applyRemote, rawList, removeDir, dirOf: profileDir, setCloud,
 };
