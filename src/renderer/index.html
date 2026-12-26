@@ -18,11 +18,8 @@
       </div>
       <nav class="side-nav">
         <button data-tab="profiles" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span>โปรไฟล์</span></button>
-        <button data-tab="team"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.3.2 3.9 1.7 4.5 4.3"/></svg><span>ทีม</span></button>
         <button data-tab="extensions"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h-4v3a2 2 0 1 1-4 0V4H4v16h16v-4h-3a2 2 0 1 1 0-4h3V4h-6z"/></svg><span>Extensions</span></button>
-        <button data-tab="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg><span>ภาพรวม</span></button>
         <button data-tab="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L16.5 2h-4l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h4l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.07-.33.1-.66.1-1z"/></svg><span>ตั้งค่า</span></button>
-        <button data-tab="updates"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v10m0 0l-4-4m4 4l4-4"/><path d="M5 18h14"/></svg><span>อัปเดต</span></button>
       </nav>
       <div class="side-foot">
         <button class="sync-pill" id="syncPill" title="สถานะซิงค์ — คลิกเพื่อซิงค์ตอนนี้"><span class="dot"></span><span id="syncText">ออฟไลน์</span></button>
@@ -40,6 +37,9 @@
       </div>
 
       <div class="content">
+        <div class="setnav" id="setNav" style="display:none;">
+          <div class="seg"><button data-sub="settings">ทั่วไป</button><button data-sub="team">ทีม</button><button data-sub="updates">อัปเดต</button><button data-sub="dashboard">ระบบ</button></div>
+        </div>
         <!-- Profiles -->
         <section class="view active" id="view-profiles">
           <div class="toolbar">
@@ -179,7 +179,6 @@
                 <button class="btn" id="btnRetry" style="display:none;">ลองใหม่</button>
               </div>
             </div>
-            <p class="muted" style="margin-top:14px;">อัปเดตผ่าน GitHub Releases · <a href="#" id="repoLink">เปิดหน้า releases</a></p>
           </div>
         </section>
       </div>
@@ -316,7 +315,7 @@
 
       <div class="gstep" id="g_created">
         <h3>สร้างทีมแล้ว</h3>
-        <p class="muted">จดรหัสนี้เก็บไว้ — ให้เพื่อนใช้เข้าทีม และใช้เปิดข้อมูลบนเครื่องใหม่ · ถ้าทำหาย จะเปิดข้อมูลบนเครื่องใหม่ไม่ได้ (ดูได้อีกที่เมนู ทีม)</p>
+        <p class="muted">จดรหัสนี้เก็บไว้ — ให้เพื่อนใช้เข้าทีม และใช้เปิดข้อมูลบนเครื่องใหม่ · ถ้าทำหาย จะเปิดข้อมูลบนเครื่องใหม่ไม่ได้ (ดูได้อีกที่ ตั้งค่า → ทีม)</p>
         <div class="codebox big" id="g_newcode"></div>
         <div class="grow-row"><button class="btn" id="g_copyNew">คัดลอกรหัส</button><button class="btn primary" id="g_done">เริ่มใช้งาน</button></div>
       </div>

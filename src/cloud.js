@@ -494,7 +494,7 @@ async function renewLocks() {
 async function beforeLaunch(id) {
   if (!cfg) return { ok: true };
   if (!user) return { ok: false, reason: 'กรุณาเข้าสู่ระบบก่อน' };
-  if (!team) return { ok: false, reason: needCode ? 'ใส่รหัสทีมบนเครื่องนี้ก่อน (เมนู ทีม)' : 'สร้างหรือเข้าร่วมทีมก่อน' };
+  if (!team) return { ok: false, reason: needCode ? 'ใส่รหัสทีมบนเครื่องนี้ก่อน (ตั้งค่า → ทีม)' : 'สร้างหรือเข้าร่วมทีมก่อน' };
   const p = P.get(id);
   if (!p || (p.teamId && p.teamId !== team.id)) return { ok: true };
   try {

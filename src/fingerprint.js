@@ -461,6 +461,15 @@ function writePrefs(userDataDir, fp) {
 function serveStartPage(html) {
   return new Promise((resolve) => {
     const srv = http.createServer((q, s) => {
+      // the app's own fonts, so the start page looks like GoGiGi
+      const m = /^\/fonts\/([a-z0-9-]+\.woff2)$/.exec(q.url || '');
+      if (m) {
+        try {
+          const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'fonts', m[1]));
+          s.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' });
+          return s.end(buf);
+        } catch (e) { s.writeHead(404); return s.end(); }
+      }
       s.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       s.end(html);
     });
@@ -481,6 +490,10 @@ async function launch(opts) {
       `--user-data-dir=${userDataDir}`,
       '--no-first-run', '--no-default-browser-check',
       '--disable-blink-features=AutomationControlled',
+      // no grey warning bars on top of every profile window: "Chrome for
+      // Testing is only for automated testing" (--disable-infobars) and
+      // "unsupported command-line flag" (--test-type). Not visible to sites.
+      '--test-type', '--disable-infobars',
     ];
     if (headless) args.push('--headless=new', '--window-size=1920,1080');
     if (proxy && proxy.host && proxy.port) {

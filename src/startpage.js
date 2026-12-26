@@ -38,11 +38,27 @@ function buildHtml(meta, fp) {
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"/>
 <title>GoGiGi · ${esc(data.name || 'Profile')}</title>
 <style>
+@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/lineseed-latin-400.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/lineseed-thai-400.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/lineseed-latin-400.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/lineseed-thai-400.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/lineseed-latin-800.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/lineseed-thai-800.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Mono';font-weight:400;src:url('/fonts/jbmono-400.woff2') format('woff2')}
+@font-face{font-family:'GG Mono';font-weight:500;src:url('/fonts/jbmono-500.woff2') format('woff2')}
+@font-face{font-family:'GG Mono';font-weight:600;src:url('/fonts/jbmono-600.woff2') format('woff2')}
+@font-face{font-family:'GG Mono';font-weight:700;src:url('/fonts/jbmono-600.woff2') format('woff2')}
 :root{
   --bg:#0f1116;--panel:#171a21;--panel2:#1e212a;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
   --text:#e9eaee;--dim:#949aa6;--mute:#636977;--accent:#6b8bff;--live:#36ca8c;--warn:#e3ab45;
-  --mono:'Cascadia Code','Consolas',ui-monospace,monospace;
-  --ui:-apple-system,'Segoe UI Variable','Segoe UI','Leelawadee UI',system-ui,sans-serif;
+  --mono:'GG Mono','Cascadia Code','Consolas',ui-monospace,monospace;
+  --ui:'GG Sans',-apple-system,'Segoe UI Variable','Segoe UI','Leelawadee UI',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0}

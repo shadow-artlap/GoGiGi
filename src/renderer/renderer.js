@@ -19,20 +19,23 @@ function toast(title, sub, kind) {
 }
 
 // ---- nav ------------------------------------------------------------------
-const TITLES = { team: 'ทีม', profiles: 'โปรไฟล์', extensions: 'Extensions', dashboard: 'ภาพรวม', settings: 'ตั้งค่า', updates: 'อัปเดต' };
-document.querySelectorAll('.side-nav button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.side-nav button').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    btn.classList.add('active');
-    $(`view-${btn.dataset.tab}`).classList.add('active');
-    $('pageTitle').textContent = TITLES[btn.dataset.tab] || '';
-    if (btn.dataset.tab === 'profiles') loadProfiles();
-    if (btn.dataset.tab === 'extensions') loadExtensions();
-    if (btn.dataset.tab === 'dashboard') loadSystem();
-    if (btn.dataset.tab === 'team') renderTeam();
-  });
-});
+const TITLES = { profiles: 'โปรไฟล์', extensions: 'Extensions', settings: 'ตั้งค่า', team: 'ตั้งค่า', updates: 'ตั้งค่า', dashboard: 'ตั้งค่า' };
+const SETTINGS_SUBS = ['settings', 'team', 'updates', 'dashboard'];
+function showView(tab) {
+  const sub = SETTINGS_SUBS.includes(tab);
+  document.querySelectorAll('.side-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === (sub ? 'settings' : tab)));
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  $(`view-${tab}`).classList.add('active');
+  $('setNav').style.display = sub ? '' : 'none';
+  document.querySelectorAll('#setNav button').forEach((b) => b.classList.toggle('active', b.dataset.sub === tab));
+  $('pageTitle').textContent = TITLES[tab] || '';
+  if (tab === 'profiles') loadProfiles();
+  if (tab === 'extensions') loadExtensions();
+  if (tab === 'dashboard') loadSystem();
+  if (tab === 'team') renderTeam();
+}
+document.querySelectorAll('.side-nav button').forEach((btn) => btn.addEventListener('click', () => showView(btn.dataset.tab)));
+document.querySelectorAll('#setNav button').forEach((btn) => btn.addEventListener('click', () => showView(btn.dataset.sub)));
 
 // ======================= PROFILES =========================================
 let allProfiles = [], trashProfiles = [], allGroups = [], allExtensions = [], browsersList = [];
@@ -670,7 +673,6 @@ function showUpdateNow(v) { const b = $('btnUpdateNow'); b.textContent = v ? `�
 function resetUpdateButtons() { $('btnUpdateNow').style.display = 'none'; $('btnRetry').style.display = 'none'; $('btnCheck').style.display = ''; $('btnCheck').disabled = false; }
 function initUpdates() {
   $('btnRefresh').addEventListener('click', loadSystem);
-  $('repoLink').addEventListener('click', (e) => { e.preventDefault(); window.gogigi.openExternal(REPO_URL); });
   $('btnCheck').addEventListener('click', async () => {
     $('btnCheck').disabled = true; setStatus('กำลังตรวจหาอัปเดต…');
     const r = await window.gogigi.update.check();
