@@ -10,94 +10,119 @@
 </head>
 <body>
   <div class="app">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="side-logo">
-        <img src="assets/logo.png" alt="GoGiGi" />
-        <div class="brand">Go<b>GiGi</b></div>
-      </div>
+    <!-- Icon rail -->
+    <aside class="rail">
+      <div class="rail-logo" title="GoGiGi"><img src="assets/logo.png" alt="GoGiGi" /></div>
+      <button class="rail-new" id="btnNewProfile" data-tip="โปรไฟล์ใหม่" aria-label="โปรไฟล์ใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></button>
+      <div class="rail-sep"></div>
       <nav class="side-nav">
-        <button data-tab="profiles" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span>โปรไฟล์</span></button>
-        <button data-tab="extensions"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h-4v3a2 2 0 1 1-4 0V4H4v16h16v-4h-3a2 2 0 1 1 0-4h3V4h-6z"/></svg><span>Extensions</span></button>
-        <button data-tab="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L16.5 2h-4l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h4l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.07-.33.1-.66.1-1z"/></svg><span>ตั้งค่า</span></button>
+        <button data-tab="profiles" class="active" data-tip="โปรไฟล์" aria-label="โปรไฟล์"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18"/></svg></button>
+        <button data-tab="extensions" data-tip="Extensions" aria-label="Extensions"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h-4v3a2 2 0 1 1-4 0V4H4v16h16v-4h-3a2 2 0 1 1 0-4h3V4h-6z"/></svg></button>
+        <button data-tab="team" data-tip="ทีม" aria-label="ทีม"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.3.2 3.9 1.7 4.5 4.3"/></svg></button>
+        <button data-tab="settings" data-tip="ตั้งค่า" aria-label="ตั้งค่า"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L16.5 2h-4l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h4l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.07-.33.1-.66.1-1z"/></svg></button>
       </nav>
-      <div class="side-foot">
-        <button class="sync-pill" id="syncPill" title="สถานะซิงค์ — คลิกเพื่อซิงค์ตอนนี้"><span class="dot"></span><span id="syncText">ออฟไลน์</span></button>
-        <span class="live-pill" id="livePill"><span class="dot"></span><span id="liveCount">ไม่มีโปรไฟล์ที่เปิดอยู่</span></span>
-        <span class="ver">v<span id="version">…</span></span>
+      <div class="rail-foot">
+        <span class="live-pill" id="livePill" data-tip="ไม่มีโปรไฟล์ที่เปิดอยู่"><span class="dot"></span><b id="liveNum">0</b><span id="liveCount" hidden></span></span>
+        <span class="ver" data-tip="เวอร์ชัน">v<span id="version">…</span></span>
       </div>
     </aside>
 
-    <!-- Main -->
     <div class="main">
+      <!-- Top bar -->
       <div class="topbar">
         <div class="ttl" id="pageTitle">โปรไฟล์</div>
         <div class="spacer"></div>
-        <button class="btn ghost" id="themeToggle" title="สลับธีม"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8z"/></svg></button>
+        <button class="sync-pill" id="syncPill" title="สถานะซิงค์ — คลิกเพื่อซิงค์ตอนนี้"><span class="dot"></span><span id="syncText">ออฟไลน์</span></button>
+        <button class="top-icon" id="themeToggle" title="สลับธีม" aria-label="สลับธีม"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8z"/></svg></button>
+        <button class="acct" id="acctChip" title="บัญชีและทีม"><span class="av" id="acctAv">?</span><span class="acct-tx"><b id="acctName">ยังไม่เข้าสู่ระบบ</b><small id="acctRole">—</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
 
       <div class="content">
-        <div class="setnav" id="setNav" style="display:none;">
-          <div class="seg"><button data-sub="settings">ทั่วไป</button><button data-sub="team">ทีม</button><button data-sub="updates">อัปเดต</button><button data-sub="dashboard">ระบบ</button></div>
+        <div class="ctabs" id="setNav" style="display:none;">
+          <button data-sub="settings">ทั่วไป</button><button data-sub="team">ทีม</button><button data-sub="updates">อัปเดต</button><button data-sub="dashboard">ระบบ</button>
         </div>
         <!-- Profiles -->
         <section class="view active" id="view-profiles">
-          <div class="toolbar">
-            <button class="btn primary" id="btnNewProfile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>โปรไฟล์ใหม่</button>
-            <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input type="text" id="searchProfiles" placeholder="ค้นหาชื่อ กลุ่ม หรือแท็ก" /></div>
-            <select id="groupFilter" class="sel"></select>
-            <button class="btn ghost" id="btnManageGroups">จัดการกลุ่ม</button>
-            <select id="sortBy" class="sel" title="เรียงลำดับ">
-              <option value="createdAt:-1">สร้างล่าสุด</option>
-              <option value="createdAt:1">สร้างเก่าสุด</option>
-              <option value="lastUsedAt:-1">เปิดล่าสุด</option>
-              <option value="name:1">ชื่อ ก–ฮ / A–Z</option>
-              <option value="group:1">กลุ่ม</option>
-            </select>
-            <div class="spacer"></div>
-            <button class="btn ghost" id="btnCloseAll" style="display:none;">ปิดทั้งหมด</button>
-            <div class="seg" id="viewSeg"><button data-view="all" class="active">ทั้งหมด</button><button data-view="trash">ถังขยะ <span id="trashCount"></span></button></div>
+          <div class="ctabs" id="viewSeg">
+            <button data-view="all" class="active">โปรไฟล์</button>
+            <button data-view="groups">กลุ่ม</button>
+            <button data-view="trash">ถังขยะ <span id="trashCount" class="tcount"></span></button>
           </div>
 
-          <div class="bulkbar" id="bulkbar" style="display:none;">
-            <span class="count" id="bulkCount"></span>
-            <div class="spacer"></div>
-            <select id="bulkGroup" class="sel"></select>
-            <button class="btn sm" id="bulkMove">ย้ายกลุ่ม</button>
-            <button class="btn sm primary" id="bulkOpen" title="เปิดทีละโปรไฟล์ ห่างกันเล็กน้อย — ไม่เปิดพร้อมกันจาก IP เดียว">เปิดที่เลือก</button>
-            <button class="btn sm" id="bulkStop">หยุดที่เลือก</button>
-            <button class="btn sm danger" id="bulkDelete">ย้ายไปถังขยะ</button>
-            <button class="btn sm" id="bulkRestore" style="display:none;">กู้คืนที่เลือก</button>
-            <button class="btn sm danger" id="bulkPurge" style="display:none;">ลบถาวร</button>
-          </div>
-          <div class="trashbar" id="trashbar" style="display:none;">
-            <span class="muted">โปรไฟล์ในถังขยะยังกู้คืนได้ — ลบถาวรแล้วข้อมูลเบราว์เซอร์จะหายด้วย</span>
-            <div class="spacer"></div>
-            <button class="btn sm danger" id="btnEmptyTrash">ล้างถังขยะ</button>
+          <div id="profilesPane">
+            <div class="filterbar">
+              <select id="groupFilter" class="sel gsel"></select>
+              <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input type="text" id="searchProfiles" placeholder="ค้นหาชื่อ, ID, กลุ่ม, แท็ก, IP หรือหมายเหตุ" /></div>
+              <label class="chk opened"><input type="checkbox" id="onlyOpened" /><span>เปิดอยู่ (<b id="openedNum">0</b>)</span></label>
+            </div>
+
+            <div class="actbar" id="bulkbar">
+              <button class="abtn open" id="bulkOpen" title="เปิดทีละโปรไฟล์ ห่างกันเล็กน้อย — ไม่เปิดพร้อมกันจาก IP เดียว"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18"/></svg><span id="bulkOpenTx">เปิด</span></button>
+              <button class="abtn" id="bulkStop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/></svg>ปิด</button>
+              <div class="abtn-group" id="moveGroup">
+                <select id="bulkGroup" class="sel sm" title="กลุ่มปลายทาง"></select>
+                <button class="abtn" id="bulkMove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h7l2 2h7v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M11 14h6m-2-2l2 2-2 2"/></svg>ย้ายกลุ่ม</button>
+              </div>
+              <button class="abtn" id="bulkRestore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>กู้คืน</button>
+              <button class="abtn sq danger" id="bulkDelete" title="ย้ายไปถังขยะ" aria-label="ย้ายไปถังขยะ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+              <button class="abtn danger" id="bulkPurge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>ลบถาวร</button>
+              <button class="abtn sq" id="btnMore" title="เพิ่มเติม" aria-label="เพิ่มเติม"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></button>
+              <span class="selcount" id="bulkCount"></span>
+              <div class="spacer"></div>
+              <button class="abtn danger" id="btnEmptyTrash">ล้างถังขยะ</button>
+              <button class="abtn" id="btnCloseAll" style="display:none;">ปิดทั้งหมด</button>
+              <button class="abtn sq round" id="btnRefresh2" title="รีเฟรช" aria-label="รีเฟรช"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button>
+            </div>
+            <div class="trashbar" id="trashbar" style="display:none;"></div>
+
+            <div class="tablewrap" id="tablewrap">
+              <table class="ptable">
+                <thead><tr>
+                  <th class="c-chk"><input type="checkbox" id="checkAll" aria-label="เลือกทั้งหมด" /></th>
+                  <th class="c-no sortable" data-sort="createdAt">No.<i class="sarr"></i></th>
+                  <th class="c-id">ID</th>
+                  <th class="c-group sortable" data-sort="group">กลุ่ม<i class="sarr"></i></th>
+                  <th class="c-name sortable" data-sort="name">ชื่อ<i class="sarr"></i></th>
+                  <th class="c-ip">IP ล่าสุด</th>
+                  <th class="c-last sortable" data-sort="lastUsedAt">เปิดล่าสุด<i class="sarr"></i></th>
+                  <th class="c-plat">แพลตฟอร์ม</th>
+                  <th class="c-tags">แท็ก</th>
+                  <th class="c-remark">หมายเหตุ</th>
+                  <th class="c-created sortable" data-sort="createdAt">วันที่สร้าง<i class="sarr"></i></th>
+                  <th class="c-op">การทำงาน</th>
+                </tr></thead>
+                <tbody id="profileRows"></tbody>
+              </table>
+            </div>
+            <div id="profileEmpty" class="empty" style="display:none;">
+              <div class="big">ยังไม่มีโปรไฟล์</div>
+              <p>สร้างตัวตนเบราว์เซอร์แรก พร้อม proxy และ fingerprint ของมันเอง</p>
+              <button class="btn primary" id="btnNewProfile2">สร้างโปรไฟล์แรก</button>
+            </div>
+            <div class="pager" id="pager">
+              <div class="spacer"></div>
+              <span class="ptotal">ทั้งหมด: <b id="pageInfo">0</b></span>
+              <button class="pbtn" id="pagePrev" aria-label="หน้าก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <input type="text" id="pageNum" class="pnum" value="1" aria-label="หน้า" />
+              <span class="pof">/ <span id="pageCount">1</span></span>
+              <button class="pbtn" id="pageNext" aria-label="หน้าถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+              <select id="pageSize" class="sel sm"><option value="25">25/หน้า</option><option value="50">50/หน้า</option><option value="100" selected>100/หน้า</option><option value="200">200/หน้า</option></select>
+            </div>
           </div>
 
-          <div class="tablewrap" id="tablewrap">
-            <table class="ptable">
-              <thead><tr>
-                <th style="width:36px;"><input type="checkbox" id="checkAll" /></th>
-                <th>โปรไฟล์</th><th>กลุ่ม</th><th>Proxy / IP</th><th>Fingerprint</th><th>แท็ก</th><th>สร้างเมื่อ</th><th></th>
-              </tr></thead>
-              <tbody id="profileRows"></tbody>
-            </table>
-          </div>
-          <div class="pager" id="pager" style="display:none;">
-            <span class="count" id="pageInfo"></span>
-            <div class="spacer"></div>
-            <select id="pageSize" class="sel"><option value="25">25 / หน้า</option><option value="50" selected>50 / หน้า</option><option value="100">100 / หน้า</option></select>
-            <button class="btn sm ghost" id="pagePrev">ก่อนหน้า</button>
-            <button class="btn sm ghost" id="pageNext">ถัดไป</button>
+          <div id="groupsPane" style="display:none;">
+            <div class="filterbar">
+              <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><input type="text" id="g_newname" placeholder="ชื่อกลุ่มใหม่ แล้วกด Enter" /></div>
+              <button class="abtn open" id="g_add">สร้างกลุ่ม</button>
+            </div>
+            <div class="tablewrap">
+              <table class="ptable gtable">
+                <thead><tr><th>ชื่อกลุ่ม</th><th class="c-num">จำนวนโปรไฟล์</th><th class="c-num">เปิดอยู่</th><th>วันที่สร้าง</th><th class="c-op">การทำงาน</th></tr></thead>
+                <tbody id="g_list"></tbody>
+              </table>
+            </div>
           </div>
           <div class="menu" id="rowMenu" style="display:none;" role="menu"></div>
-          <div id="profileEmpty" class="empty" style="display:none;">
-            <div class="big">ยังไม่มีโปรไฟล์</div>
-            <p>สร้างตัวตนเบราว์เซอร์แรก พร้อม proxy และ fingerprint ของมันเอง</p>
-            <button class="btn primary" id="btnNewProfile2">สร้างโปรไฟล์แรก</button>
-          </div>
         </section>
 
         <!-- Extensions -->
@@ -247,17 +272,6 @@
     </div>
   </div>
 
-  <!-- Groups modal -->
-  <div class="modal-backdrop" id="gmodal" style="display:none;">
-    <div class="modal">
-      <div class="modal-head"><h3>จัดการกลุ่ม</h3><button class="icon-btn" id="gmodalClose">✕</button></div>
-      <div class="modal-body">
-        <div class="grow-row"><input type="text" id="g_newname" placeholder="ชื่อกลุ่มใหม่" /><button class="btn primary" id="g_add">เพิ่ม</button></div>
-        <div id="g_list" style="margin-top:10px;"></div>
-      </div>
-      <div class="modal-foot"><button class="btn primary" id="gmodalDone">เสร็จ</button></div>
-    </div>
-  </div>
 
   <!-- Sign-in / team gate (mandatory) -->
   <div class="gate" id="gate" style="display:none;">

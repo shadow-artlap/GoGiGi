@@ -55,11 +55,11 @@ function applyTheme(mode) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 960,
-    height: 720,
+    width: 1360,
+    height: 840,
     minWidth: 720,
     minHeight: 560,
-    backgroundColor: '#0f1117',
+    backgroundColor: '#141414',
     title: 'GoGiGi',
     icon: path.join(__dirname, 'renderer', 'assets', 'logo.png'),
     webPreferences: {

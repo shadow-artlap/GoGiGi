@@ -38,18 +38,18 @@ function buildHtml(meta, fp) {
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"/>
 <title>GoGiGi · ${esc(data.name || 'Profile')}</title>
 <style>
-@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/lineseed-latin-400.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/lineseed-thai-400.woff2') format('woff2');unicode-range:U+0E00-0E7F}
-@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/lineseed-latin-400.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/lineseed-thai-400.woff2') format('woff2');unicode-range:U+0E00-0E7F}
-@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
-@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
-@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/lineseed-latin-700.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/lineseed-thai-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
-@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/lineseed-latin-800.woff2') format('woff2')}
-@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/lineseed-thai-800.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/inter-400.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/anuphan-400.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/inter-500.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/anuphan-500.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/inter-600.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/anuphan-600.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/inter-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:650;src:url('/fonts/anuphan-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/inter-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:700;src:url('/fonts/anuphan-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
+@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/inter-700.woff2') format('woff2')}
+@font-face{font-family:'GG Sans';font-weight:800;src:url('/fonts/anuphan-700.woff2') format('woff2');unicode-range:U+0E00-0E7F}
 @font-face{font-family:'GG Sans';font-weight:400;src:url('/fonts/notolao-400.woff2') format('woff2');unicode-range:U+0E80-0EFF}
 @font-face{font-family:'GG Sans';font-weight:500;src:url('/fonts/notolao-500.woff2') format('woff2');unicode-range:U+0E80-0EFF}
 @font-face{font-family:'GG Sans';font-weight:600;src:url('/fonts/notolao-600.woff2') format('woff2');unicode-range:U+0E80-0EFF}

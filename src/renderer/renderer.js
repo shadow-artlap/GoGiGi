@@ -19,11 +19,11 @@ function toast(title, sub, kind) {
 }
 
 // ---- nav ------------------------------------------------------------------
-const TITLES = { profiles: 'โปรไฟล์', extensions: 'Extensions', settings: 'ตั้งค่า', team: 'ตั้งค่า', updates: 'ตั้งค่า', dashboard: 'ตั้งค่า' };
+const TITLES = { profiles: 'โปรไฟล์', extensions: 'Extensions', settings: 'ตั้งค่า', team: 'ทีม', updates: 'ตั้งค่า', dashboard: 'ตั้งค่า' };
 const SETTINGS_SUBS = ['settings', 'team', 'updates', 'dashboard'];
 function showView(tab) {
   const sub = SETTINGS_SUBS.includes(tab);
-  document.querySelectorAll('.side-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === (sub ? 'settings' : tab)));
+  document.querySelectorAll('.side-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === (tab === 'team' ? 'team' : (sub ? 'settings' : tab))));
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   $(`view-${tab}`).classList.add('active');
   $('setNav').style.display = sub ? '' : 'none';
@@ -44,9 +44,10 @@ let launching = new Set();
 let bulkRun = null; // bulk 'open selected' progress
 let lastProxyInfo = null;
 let proxyUse = {};
-let viewMode = 'all';            // 'all' | 'trash'
+let viewMode = 'all';            // 'all' | 'groups' | 'trash'
 let sortKey = 'createdAt', sortDir = -1;
-let page = 0, pageSize = 50;
+let page = 0, pageSize = 100;
+let onlyOpened = false;
 let modalSeed = '';
 
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -99,6 +100,22 @@ const platformSub = (p) => {
   return ` · ${esc(plat.name || '')}${plat.account ? ' ' + esc(plat.account) : ''}`;
 };
 
+const PLAT_ICONS = [[/facebook|^fb$/i, 'fb', 'f'], [/instagram|^ig$/i, 'ig', 'ig'], [/tiktok/i, 'tt', 't'], [/google|gmail|youtube/i, 'gg', 'G'], [/twitter|^x$/i, 'x', 'X'], [/shopee/i, 'sh', 'S'], [/amazon/i, 'am', 'a']];
+const ipCell = (p) => {
+  const i = p.proxyInfo;
+  const d = proxyDupes(p);
+  const dup = d ? `<span class="dup" title="โปรไฟล์เหล่านี้ออกเน็ตด้วย IP เดียวกัน เว็บอาจผูกบัญชีเข้าด้วยกันได้ — ใช้ proxy/session คนละตัว">⚠ IP ซ้ำ ${d}</span>` : '';
+  if (i && i.ip) return `<div class="ipc"><span class="ip"><span class="fl">${i.flag || ''}</span>${esc(i.ip)}</span><span class="cty">${esc([i.city, i.country].filter(Boolean).join(' - '))}</span>${dup}</div>`;
+  if (p.proxy && p.proxy.host) return `<div class="ipc"><span class="ip">${esc(p.proxy.host)}</span><span class="cty">ยังไม่ได้ทดสอบ</span>${dup}</div>`;
+  return '<span class="muted">IP เครื่อง</span>';
+};
+const platCell = (p) => {
+  const pl = p.platform || {};
+  if (!pl.name && !pl.account) return '<span class="muted">—</span>';
+  const m = PLAT_ICONS.find(([re]) => re.test(pl.name || '')) || [null, '', (pl.name || '?').slice(0, 1).toUpperCase()];
+  return `<div class="plat"><span class="pi ${m[1]}">${esc(m[2])}</span><div><div class="acct-n">${esc(pl.account || pl.name)}</div>${pl.account && pl.name ? `<div class="sub">${esc(pl.name)}</div>` : ''}</div></div>`;
+};
+
 function currentFilterGroup() { return $('groupFilter').value; }
 
 function sortList(list) {
@@ -120,9 +137,10 @@ function visibleProfiles() {
   return sortList(src.filter((p) => {
     if (g === '__ungrouped__') { if (p.group) return false; }
     else if (g && g !== '__all__' && p.group !== g) return false;
+    if (onlyOpened && viewMode !== 'trash' && !p.running) return false;
     if (!q) return true;
-    return p.name.toLowerCase().includes(q) || (p.group || '').toLowerCase().includes(q)
-      || (p.tags || []).join(',').toLowerCase().includes(q) || p.id.includes(q);
+    return [p.name, p.group, (p.tags || []).join(','), p.id, p.remark, p.proxyInfo && p.proxyInfo.ip, p.proxy && p.proxy.host, p.platform && p.platform.account]
+      .some((v) => v && String(v).toLowerCase().includes(q));
   }));
 }
 
@@ -139,53 +157,58 @@ function renderTable() {
   const pageItems = items.slice(from, from + pageSize);
 
   $('trashCount').textContent = trashProfiles.length ? `(${trashProfiles.length})` : '';
-  $('trashbar').style.display = trash && trashProfiles.length ? 'flex' : 'none';
   const srcLen = trash ? trashProfiles.length : allProfiles.length;
   $('tablewrap').style.display = srcLen ? '' : 'none';
+  $('pager').style.display = srcLen ? '' : 'none';
   $('profileEmpty').style.display = srcLen ? 'none' : 'block';
   $('profileEmpty').querySelector('.big').textContent = trash ? 'ถังขยะว่าง' : 'ยังไม่มีโปรไฟล์';
   $('profileEmpty').querySelector('p').textContent = trash ? 'โปรไฟล์ที่ย้ายไปถังขยะจะอยู่ที่นี่ และกู้คืนได้' : 'สร้างตัวตนเบราว์เซอร์แรก พร้อม proxy และ fingerprint ของมันเอง';
   $('btnNewProfile2').style.display = trash ? 'none' : '';
+  document.querySelector('.ptable th.c-created').firstChild.textContent = trash ? 'วันที่ลบ' : 'วันที่สร้าง';
+  document.querySelectorAll('.ptable th.sortable').forEach((th) => {
+    th.classList.remove('asc', 'desc');
+    if (th.dataset.sort === sortKey) th.classList.add(sortDir > 0 ? 'asc' : 'desc');
+  });
 
-  $('pager').style.display = total > 25 || page > 0 ? 'flex' : 'none';
-  $('pageInfo').textContent = total ? `${from + 1}–${Math.min(from + pageSize, total)} จาก ${total}` : '0';
+  $('pageInfo').textContent = total;
+  $('pageCount').textContent = pages;
+  if (document.activeElement !== $('pageNum')) $('pageNum').value = String(page + 1);
   $('pagePrev').disabled = page <= 0;
   $('pageNext').disabled = page >= pages - 1;
 
-  $('profileRows').innerHTML = pageItems.map((p) => {
-    let actions;
+  const me = cloudSt && cloudSt.displayName;
+  $('profileRows').innerHTML = pageItems.map((p, i) => {
+    let op;
     if (trash) {
-      actions = `<button class="btn sm" data-act="restore" data-id="${p.id}">กู้คืน</button>
-        <button class="btn sm danger" data-act="purge" data-id="${p.id}">ลบถาวร</button>`;
+      op = `<button class="obtn ghost" data-act="restore" data-id="${p.id}">กู้คืน</button>
+        <button class="kebab" data-act="purge" data-id="${p.id}" title="ลบถาวร" aria-label="ลบถาวร"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>`;
     } else {
-      const isLaunching = launching.has(p.id);
-      const primary = isLaunching
-        ? `<button class="btn sm" disabled>กำลังเปิด…</button>`
+      const primary = launching.has(p.id)
+        ? `<button class="obtn wait" disabled>กำลังเปิด…</button>`
         : (p.running
-          ? `<button class="btn sm icon" data-act="focus" data-id="${p.id}" title="แสดงหน้าต่าง" aria-label="แสดงหน้าต่าง"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M1.75 5.75h12.5"/></svg></button>
-            <button class="btn sm" data-act="stop" data-id="${p.id}">หยุด</button>`
+          ? `<button class="obtn stop" data-act="stop" data-id="${p.id}">ปิด</button><button class="kebab" data-act="focus" data-id="${p.id}" title="แสดงหน้าต่าง" aria-label="แสดงหน้าต่าง"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18"/></svg></button>`
           : (p.lock
             ? `<span class="lockchip" title="เปิดได้ทีละเครื่อง — รอให้ปิดก่อน">ใช้งานโดย ${esc(p.lock.holder || 'สมาชิก')}</span>`
-            : `<button class="btn sm primary" data-act="launch" data-id="${p.id}">เปิด</button>`));
-      actions = `${primary}
-        <button class="btn sm ghost" data-act="edit" data-id="${p.id}">แก้ไข</button>
-        <button class="btn sm ghost" data-act="menu" data-id="${p.id}" aria-label="ตัวเลือกเพิ่มเติม" aria-haspopup="menu">⋯</button>`;
+            : `<button class="obtn" data-act="launch" data-id="${p.id}">เปิด</button>`));
+      op = `${primary}<button class="kebab" data-act="menu" data-id="${p.id}" aria-label="ตัวเลือกเพิ่มเติม" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18" r="1.6"/></svg></button>`;
     }
     const dot = p.running ? 'on' : (launching.has(p.id) ? 'loading' : '');
-    const when = trash ? `ลบ ${fmtDate(p.deletedAt)}` : fmtDate(p.createdAt);
+    const when = trash ? fmtDate(p.deletedAt) : fmtDate(p.createdAt);
+    const owner = p.ownerName && cloudSt && cloudSt.team && p.ownerName !== me ? `<div class="sub">โดย ${esc(p.ownerName)}</div>` : '';
     return `
-    <tr class="${trash ? 'trash' : ''}">
-      <td><input type="checkbox" class="rowchk" data-id="${p.id}" ${selected.has(p.id) ? 'checked' : ''} /></td>
-      <td>
-        <div class="pname"><span class="dot ${dot}"></span>${esc(p.name)}</div>
-        <div class="sub"><span class="id-chip">${esc(p.id)}</span>${p.ownerName && cloudSt && cloudSt.team && p.ownerName !== cloudSt.displayName ? `<span class="owner-chip">โดย ${esc(p.ownerName)}</span>` : ''}${platformSub(p)}</div>
-      </td>
-      <td>${p.group ? `<span class="tag">${esc(p.group)}</span>` : '<span class="muted">—</span>'}</td>
-      <td class="small">${proxyCell(p)}</td>
-      <td class="small">${deviceCell(p)}</td>
-      <td class="small">${(p.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
-      <td class="small">${when}</td>
-      <td class="acts">${actions}</td>
+    <tr class="${trash ? 'trash' : ''}${selected.has(p.id) ? ' sel' : ''}" data-id="${p.id}">
+      <td class="c-chk"><input type="checkbox" class="rowchk" data-id="${p.id}" ${selected.has(p.id) ? 'checked' : ''} aria-label="เลือก ${esc(p.name)}" /></td>
+      <td class="cell-dim">${from + i + 1}</td>
+      <td><span class="mono-s" title="${esc(p.id)}">${esc(p.id.slice(0, 8))}</span></td>
+      <td>${p.group ? esc(p.group) : '<span class="muted">ไม่มีกลุ่ม</span>'}</td>
+      <td><div class="nm"><span class="dot ${dot}"></span><span>${esc(p.name)}</span></div>${owner}</td>
+      <td>${ipCell(p)}</td>
+      <td class="cell-dim">${p.lastUsedAt ? fmtDate(p.lastUsedAt) : '—'}</td>
+      <td>${platCell(p)}</td>
+      <td>${(p.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+      <td>${p.remark ? `<span class="remark" title="${esc(p.remark)}">${esc(p.remark)}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="cell-dim">${when}</td>
+      <td class="c-op"><div class="opcell">${op}</div></td>
     </tr>`;
   }).join('');
 
@@ -194,6 +217,7 @@ function renderTable() {
   $('profileRows').querySelectorAll('button[data-act]').forEach((b) => b.addEventListener('click', (e) => onAction(b.dataset.act, b.dataset.id, e)));
   $('profileRows').querySelectorAll('.rowchk').forEach((c) => c.addEventListener('change', () => {
     if (c.checked) selected.add(c.dataset.id); else selected.delete(c.dataset.id);
+    c.closest('tr').classList.toggle('sel', c.checked);
     updateBulk();
   }));
   updateBulk();
@@ -203,21 +227,23 @@ function updateBulk() {
   const vis = new Set(visibleProfiles().map((p) => p.id));
   for (const id of [...selected]) if (!vis.has(id)) selected.delete(id);
   const trash = viewMode === 'trash';
-  $('bulkbar').style.display = selected.size ? 'flex' : 'none';
-  $('bulkCount').textContent = `เลือก ${selected.size} รายการ`;
-  $('bulkGroup').style.display = trash ? 'none' : '';
-  $('bulkOpen').style.display = trash ? 'none' : ''; $('bulkStop').style.display = trash ? 'none' : '';
-  $('bulkOpen').textContent = bulkRun ? `กำลังเปิด… (${bulkRun.done}/${bulkRun.total}) · ยกเลิก` : 'เปิดที่เลือก';
-  $('bulkMove').style.display = trash ? 'none' : '';
-  $('bulkDelete').style.display = trash ? 'none' : '';
-  $('bulkRestore').style.display = trash ? '' : 'none';
-  $('bulkPurge').style.display = trash ? '' : 'none';
+  const none = selected.size === 0;
+  const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
+  show('bulkOpen', !trash); show('bulkStop', !trash); show('moveGroup', !trash); show('bulkDelete', !trash); show('btnMore', !trash);
+  $('onlyOpened').closest('label').style.display = trash ? 'none' : '';
+  show('bulkRestore', trash); show('bulkPurge', trash); show('btnEmptyTrash', trash && trashProfiles.length > 0);
+  ['bulkStop', 'bulkMove', 'bulkDelete', 'bulkRestore', 'bulkPurge'].forEach((id) => { $(id).disabled = none; });
+  $('bulkOpen').disabled = none && !bulkRun;
+  $('bulkCount').textContent = none ? '' : `เลือก ${selected.size} รายการ`;
+  $('bulkOpenTx').textContent = bulkRun ? `กำลังเปิด ${bulkRun.done}/${bulkRun.total} · ยกเลิก` : 'เปิด';
 }
 
 function updateLive() {
   const n = allProfiles.filter((p) => p.running).length;
   $('livePill').classList.toggle('on', n > 0);
-  $('liveCount').textContent = n > 0 ? `${n} โปรไฟล์กำลังเปิดอยู่` : 'ไม่มีโปรไฟล์ที่เปิดอยู่';
+  $('liveNum').textContent = n;
+  $('openedNum').textContent = n;
+  $('livePill').dataset.tip = n > 0 ? `${n} โปรไฟล์กำลังเปิดอยู่` : 'ไม่มีโปรไฟล์ที่เปิดอยู่';
   $('btnCloseAll').style.display = n > 0 && viewMode === 'all' ? '' : 'none';
 }
 
@@ -302,6 +328,7 @@ async function onAction(act, id, ev, opt = {}) {
 async function loadProfiles() {
   [allProfiles, trashProfiles] = await Promise.all([window.gogigi.profiles.list(), window.gogigi.profiles.listTrash()]);
   renderTable();
+  if (viewMode === 'groups') renderGroupsPane();
 }
 
 // ---- groups ---------------------------------------------------------------
@@ -316,20 +343,64 @@ async function loadGroups() {
   const gf = $('groupFilter'); const keep = gf.value; gf.innerHTML = opts(true); gf.value = [...gf.options].some(o=>o.value===keep)?keep:'__all__';
   $('bulkGroup').innerHTML = `<option value="">— ไม่มีกลุ่ม —</option>` + opts(false);
   $('f_group').innerHTML = `<option value="">— ไม่มีกลุ่ม —</option>` + opts(false);
+  if (viewMode === 'groups') renderGroupsPane();
 }
 
-function openGroups() { renderGroupsModal(); $('gmodal').style.display = 'flex'; }
-function renderGroupsModal() {
-  $('g_list').innerHTML = allGroups.map((g) => `
-    <div class="grow-row">
-      <input type="text" value="${esc(g.name)}" data-id="${g.id}" class="gname" />
-      <button class="btn sm danger" data-gdel="${g.id}">ลบ</button>
-    </div>`).join('') || '<div class="muted">ยังไม่มีกลุ่ม</div>';
+function renderGroupsPane() {
+  const count = {}, live = {};
+  for (const p of allProfiles) { const k = p.group || ''; count[k] = (count[k] || 0) + 1; if (p.running) live[k] = (live[k] || 0) + 1; }
+  const rows = allGroups.map((g) => `
+    <tr>
+      <td><input type="text" value="${esc(g.name)}" data-id="${g.id}" class="gname" aria-label="ชื่อกลุ่ม" /></td>
+      <td class="c-num"><a href="#" data-gopen="${esc(g.name)}">${count[g.name] || 0}</a></td>
+      <td class="c-num cell-dim">${live[g.name] || 0}</td>
+      <td class="cell-dim">${g.createdAt ? fmtDate(g.createdAt) : '—'}</td>
+      <td class="c-op"><div class="opcell"><button class="obtn ghost" data-gopen="${esc(g.name)}">ดูโปรไฟล์</button><button class="kebab" data-gdel="${g.id}" title="ลบกลุ่ม" aria-label="ลบกลุ่ม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button></div></td>
+    </tr>`).join('');
+  const ung = count[''] ? `<tr><td class="cell-dim">ไม่มีกลุ่ม</td><td class="c-num"><a href="#" data-gopen="__ungrouped__">${count['']}</a></td><td class="c-num cell-dim">${live[''] || 0}</td><td class="cell-dim">—</td><td class="c-op"></td></tr>` : '';
+  $('g_list').innerHTML = (rows + ung) || '<tr><td colspan="5" class="muted" style="text-align:center;height:80px">ยังไม่มีกลุ่ม — พิมพ์ชื่อด้านบนเพื่อสร้าง</td></tr>';
   $('g_list').querySelectorAll('.gname').forEach((inp) => inp.addEventListener('change', async () => {
-    await window.gogigi.groups.rename(inp.dataset.id, inp.value); await loadGroups();
+    await window.gogigi.groups.rename(inp.dataset.id, inp.value); await loadGroups(); await loadProfiles();
   }));
   $('g_list').querySelectorAll('[data-gdel]').forEach((b) => b.addEventListener('click', async () => {
-    await window.gogigi.groups.remove(b.dataset.gdel); await loadGroups(); renderGroupsModal();
+    const g = allGroups.find((x) => x.id === b.dataset.gdel);
+    if (g && count[g.name] && !confirm(`ลบกลุ่ม "${g.name}"? โปรไฟล์ ${count[g.name]} รายการจะกลายเป็น "ไม่มีกลุ่ม" (ไม่ถูกลบ)`)) return;
+    await window.gogigi.groups.remove(b.dataset.gdel); await loadGroups(); await loadProfiles();
+  }));
+  $('g_list').querySelectorAll('[data-gopen]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault(); $('groupFilter').value = b.dataset.gopen; setViewMode('all');
+  }));
+}
+function setViewMode(m) {
+  viewMode = m;
+  document.querySelectorAll('#viewSeg button').forEach((x) => x.classList.toggle('active', x.dataset.view === m));
+  $('profilesPane').style.display = m === 'groups' ? 'none' : '';
+  $('groupsPane').style.display = m === 'groups' ? '' : 'none';
+  selected.clear(); page = 0; closeMenu();
+  if (m === 'groups') renderGroupsPane(); else renderTable();
+}
+function openMoreMenu(anchor) {
+  const m = $('rowMenu');
+  const n = selected.size;
+  m.innerHTML = `
+    <button data-more="iptest" ${n ? '' : 'disabled'}>ทดสอบ proxy ที่เลือก</button>
+    <button data-more="copyid" ${n ? '' : 'disabled'}>คัดลอก ID ที่เลือก</button>
+    <hr />
+    <button data-more="closeall" ${allProfiles.some((p) => p.running) ? '' : 'disabled'}>ปิดโปรไฟล์ที่เปิดอยู่ทั้งหมด</button>`;
+  m.style.display = 'block';
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.min(r.left, window.innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = (r.bottom + 4) + 'px';
+  m.querySelectorAll('button[data-more]').forEach((b) => b.addEventListener('click', async () => {
+    closeMenu();
+    const ids = [...selected];
+    if (b.dataset.more === 'closeall') $('btnCloseAll').click();
+    else if (b.dataset.more === 'copyid') { await navigator.clipboard.writeText(ids.join('\n')); toast('คัดลอกแล้ว', `${ids.length} ID`, 'ok'); }
+    else if (b.dataset.more === 'iptest') {
+      let ok = 0;
+      for (const id of ids) { const p = allProfiles.find((x) => x.id === id); if (!p || !p.proxy) continue; const t = await window.gogigi.proxy.testProfile(id); if (t.ok) ok++; }
+      await loadProfiles(); toast('ทดสอบ proxy เสร็จ', `ผ่าน ${ok}/${ids.length}`, ok === ids.length ? 'ok' : 'warn');
+    }
   }));
 }
 
@@ -446,16 +517,20 @@ function initProfilesUI() {
   });
   $('searchProfiles').addEventListener('input', () => { page = 0; renderTable(); });
   $('groupFilter').addEventListener('change', () => { selected.clear(); page = 0; renderTable(); });
-  $('sortBy').addEventListener('change', (e) => { const [k, d] = e.target.value.split(':'); sortKey = k; sortDir = Number(d); page = 0; renderTable(); });
+  document.querySelectorAll('.ptable th.sortable').forEach((th) => th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k === 'name' || k === 'group') ? 1 : -1; }
+    page = 0; renderTable();
+  }));
+  $('onlyOpened').addEventListener('change', (e) => { onlyOpened = e.target.checked; page = 0; renderTable(); });
+  $('pageNum').addEventListener('change', (e) => { const n = parseInt(e.target.value, 10); if (n > 0) page = n - 1; e.target.blur(); renderTable(); });
+  $('pageNum').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+  $('btnRefresh2').addEventListener('click', async () => { await Promise.all([loadGroups(), loadProfiles()]); toast('รีเฟรชแล้ว', `${allProfiles.length} โปรไฟล์`); });
+  $('btnMore').addEventListener('click', (e) => { e.stopPropagation(); openMoreMenu(e.currentTarget); });
   $('pageSize').addEventListener('change', (e) => { pageSize = Number(e.target.value); page = 0; renderTable(); });
   $('pagePrev').addEventListener('click', () => { if (page > 0) { page--; renderTable(); } });
   $('pageNext').addEventListener('click', () => { page++; renderTable(); });
-  document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => {
-    viewMode = b.dataset.view;
-    document.querySelectorAll('#viewSeg button').forEach((x) => x.classList.toggle('active', x === b));
-    selected.clear(); page = 0; renderTable();
-  }));
-  $('btnManageGroups').addEventListener('click', openGroups);
+  document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => setViewMode(b.dataset.view)));
   $('checkAll').addEventListener('change', (e) => {
     const items = visibleProfiles().slice(page * pageSize, page * pageSize + pageSize);
     items.forEach((p) => (e.target.checked ? selected.add(p.id) : selected.delete(p.id)));
@@ -515,9 +590,9 @@ function initProfilesUI() {
     modalSeed = randomHex(); await renderFpPreview();
   });
   // menu dismissal
-  document.addEventListener('click', (e) => { if (!e.target.closest('#rowMenu') && !e.target.closest('[data-act="menu"]')) closeMenu(); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#rowMenu') && !e.target.closest('[data-act="menu"]') && !e.target.closest('#btnMore')) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
-  const scroller = document.querySelector('.content'); if (scroller) scroller.addEventListener('scroll', closeMenu, { passive: true });
+  const scroller = $('tablewrap'); if (scroller) scroller.addEventListener('scroll', closeMenu, { passive: true });
   window.addEventListener('resize', closeMenu);
 
   $('modalClose').addEventListener('click', closeModal);
@@ -566,12 +641,11 @@ function initProfilesUI() {
     const el = $(id);
     if (el) ['input', 'change'].forEach((ev) => el.addEventListener(ev, () => { lastProxyInfo = null; $('f_proxyResult').textContent = ''; }));
   });
-  $('gmodalClose').addEventListener('click', () => $('gmodal').style.display = 'none');
-  $('gmodalDone').addEventListener('click', () => $('gmodal').style.display = 'none');
+  $('g_newname').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('g_add').click(); });
   $('g_add').addEventListener('click', async () => {
     const r = await window.gogigi.groups.create($('g_newname').value);
     if (!r.ok) { toast('เพิ่มกลุ่มไม่ได้', r.reason === 'duplicate' ? 'มีกลุ่มชื่อนี้แล้ว' : r.reason, 'err'); return; }
-    $('g_newname').value = ''; await loadGroups(); renderGroupsModal();
+    $('g_newname').value = ''; await loadGroups();
   });
   window.gogigi.profiles.onChange(() => loadProfiles());
   window.gogigi.groups.onChange(() => loadGroups());
@@ -727,6 +801,11 @@ function applyCloud(st) {
   else if (st.busy) { pill.classList.add('busy'); $('syncText').textContent = 'กำลังซิงค์…'; }
   else if (st.error) { pill.classList.add('err'); $('syncText').textContent = 'ซิงค์ไม่สำเร็จ'; pill.title = st.error; }
   else { pill.classList.add('ok'); $('syncText').textContent = `ซิงค์แล้ว · ${st.team.name}`; pill.title = 'คลิกเพื่อซิงค์ตอนนี้'; }
+  const nm = st.displayName || (st.email ? st.email.split('@')[0] : '');
+  $('acctAv').textContent = nm ? nm.slice(0, 1).toUpperCase() : '?';
+  $('acctName').textContent = nm || 'ยังไม่เข้าสู่ระบบ';
+  const mine = (st.members || []).find((m) => m.me);
+  $('acctRole').textContent = st.team ? `${st.team.name}${mine && mine.role === 'owner' ? ' · เจ้าของทีม' : ' · สมาชิก'}` : (st.signedIn ? 'ยังไม่มีทีม' : '—');
   if (st.team && st.team.id !== prevTeam) { loadGroups(); loadProfiles(); }
   if ($('view-team').classList.contains('active')) renderTeam();
 }
@@ -807,6 +886,7 @@ async function initCloud() {
   });
   $('t_syncnow').addEventListener('click', async () => { const r = await c.syncNow(); if (r && r.reason) toast('ซิงค์ไม่สำเร็จ', r.reason, 'err'); });
   $('syncPill').addEventListener('click', () => c.syncNow());
+  $('acctChip').addEventListener('click', () => showView('team'));
   $('t_reveal').addEventListener('click', () => { $('t_code').dataset.show = $('t_code').dataset.show === '1' ? '0' : '1'; renderTeam(); });
   $('t_copy').addEventListener('click', () => { if (cloudSt && cloudSt.team) { navigator.clipboard.writeText(cloudSt.team.code); toast('คัดลอกรหัสทีมแล้ว', 'ส่งให้เฉพาะคนในทีม', 'ok'); } });
   $('t_join').addEventListener('click', async () => {
@@ -824,7 +904,7 @@ async function init() {
   try { const v = await window.gogigi.getVersion(); $('version').textContent = v; $('curVer').textContent = v; } catch { $('version').textContent = '?'; }
   initProfilesUI(); initExtensionsUI(); await initSettings(); initChromium(); initUpdates();
   await initCloud();
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); $('gmodal').style.display = 'none'; } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); } });
   await loadGroups();
   allExtensions = await window.gogigi.extensions.list();
   await loadProfiles();
