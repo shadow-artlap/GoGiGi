@@ -130,6 +130,8 @@ function displayName() {
 function errText(e) {
   const m = String((e && (e.message || e.error_description || e.msg)) || e || '');
   if (/bad_code/.test(m)) return 'รหัสทีมไม่ถูกต้อง';
+  if (/error sending|smtp|confirmation email|magic link email|unexpected_failure/i.test(m)) return 'เซิร์ฟเวอร์ส่งอีเมลไม่สำเร็จ — ตรวจ SMTP (Gmail App Password) ใน Supabase → Authentication → Emails';
+  if (/signups not allowed|signup.*disabled/i.test(m)) return 'เซิร์ฟเวอร์ปิดการสมัครใหม่ — เปิด Allow new users to sign up ใน Supabase';
   if (/rate|429|security purposes/i.test(m)) return 'ส่งรหัสถี่เกินไป — รอสักครู่แล้วลองใหม่';
   if (/expired|invalid.*otp|token/i.test(m)) return 'รหัสไม่ถูกต้องหรือหมดอายุ — ขอรหัสใหม่';
   if (/fetch failed|ENOTFOUND|ECONN|network|timeout/i.test(m)) return 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ต';
